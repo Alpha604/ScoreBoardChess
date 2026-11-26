@@ -13,21 +13,22 @@ import {
   stripQuestionMarkFromName,
 } from '../utils/fideValidation';
 
-// BIN #1 : Base Officielle des Parties Classées FIDE
-export const DEFAULT_JSONBIN_BIN_ID = '6ac7d7e6ac6210605a20528d';
-export const DEFAULT_JSONBIN_MASTER_KEY =
+// Anciens identifiants JSONBin (uniquement utilisés pour l'assistant de migration 1-clic)
+export const LEGACY_JSONBIN_FIDE_BIN_ID = '6ac7d7e6ac6210605a20528d';
+export const LEGACY_JSONBIN_FIDE_MASTER_KEY =
   '$2a$10$JryE9oeTsODdtBZ1Bw4H1upy2iTTEu3lKWoCGYVNoGXylvwIZHDwG';
-
-// BIN #2 : Base Indépendante des Parties Amicales
-export const DEFAULT_FRIENDLY_JSONBIN_BIN_ID = '6aca804bffd5d160535fa90f';
-export const DEFAULT_FRIENDLY_JSONBIN_MASTER_KEY =
+export const LEGACY_JSONBIN_FRIENDLY_BIN_ID = '6aca804bffd5d160535fa90f';
+export const LEGACY_JSONBIN_FRIENDLY_MASTER_KEY =
   '$2a$10$JryE9oeTsODdtBZ1Bw4H1upy2iTTEu3lKWoCGYVNoGXylvwIZHDwG';
 
 const LOCAL_STORAGE_FIDE_CACHE_KEY = 'fide_chess_ledger_jsonbin_cache_v2';
 const LOCAL_STORAGE_FRIENDLY_CACHE_KEY = 'friendly_chess_ledger_jsonbin_cache_v1';
-const LOCAL_STORAGE_AUTH_KEY = 'fide_chess_ledger_session_v2';
 const LOCAL_STORAGE_DELETED_VAULT_KEY = 'chess_ledger_deleted_vault_v1';
 const LOCAL_STORAGE_SNAPSHOTS_KEY = 'chess_ledger_local_snapshots_v1';
+const LOCAL_STORAGE_PENDING_SYNC_KEY = 'chess_ledger_pending_sync_v1';
+const LOCAL_STORAGE_LAST_BACKUP_AT_KEY = 'chess_ledger_last_backup_at_v1';
+const LOCAL_STORAGE_READONLY_LOCK_KEY = 'chess_ledger_readonly_lock_v1';
+const SESSION_STORAGE_2FA_VERIFIED_UID_KEY = 'chess_ledger_firebase_2fa_uid_v1';
 
 export interface FideLedgerDatabase {
   version: number;
@@ -48,23 +49,13 @@ export interface FriendlyLedgerDatabase {
   games: FideGame[];
 }
 
-export interface SessionConfig {
-  isAuthenticated: boolean;
-  twoFactorVerified?: boolean;
-  playerName: string;
-  binId: string;
-  masterKey: string;
-  friendlyBinId: string;
-  friendlyMasterKey: string;
-}
-
-export interface BinSyncStatus {
-  binId: string;
+export interface LedgerSyncStatus {
+  targetLabel: string;
   state: 'idle' | 'synced' | 'syncing' | 'local_cache' | 'error';
   lastSyncedAt: string | null;
   lastError: string | null;
-  getRequestsCount: number;
-  putRequestsCount: number;
+  readsCount: number;
+  writesCount: number;
 }
 
 export interface DeletedVaultItem {
@@ -103,75 +94,35 @@ export const DEFAULT_PLAYER_PROFILE: PlayerProfile = {
   targetElo: 2000,
 };
 
-export function getSavedSession(): SessionConfig {
+export function isTwoFactorVerifiedForUid(uid: string): boolean {
   try {
-    const raw = localStorage.getItem(LOCAL_STORAGE_AUTH_KEY);
-    if (!raw) {
-      return {
-        isAuthenticated: false,
-        twoFactorVerified: false,
-        playerName: '',
-        binId: DEFAULT_JSONBIN_BIN_ID,
-        masterKey: DEFAULT_JSONBIN_MASTER_KEY,
-        friendlyBinId: DEFAULT_FRIENDLY_JSONBIN_BIN_ID,
-        friendlyMasterKey: DEFAULT_FRIENDLY_JSONBIN_MASTER_KEY,
-      };
-    }
-    const parsed = JSON.parse(raw);
-    return {
-      isAuthenticated: Boolean(parsed.isAuthenticated),
-      twoFactorVerified: Boolean(parsed.twoFactorVerified),
-      playerName: parsed.playerName || 'Mon Profil Échecs',
-      binId: parsed.binId || DEFAULT_JSONBIN_BIN_ID,
-      masterKey: parsed.masterKey || DEFAULT_JSONBIN_MASTER_KEY,
-      friendlyBinId: parsed.friendlyBinId || DEFAULT_FRIENDLY_JSONBIN_BIN_ID,
-      friendlyMasterKey:
-        parsed.friendlyMasterKey ||
-        parsed.masterKey ||
-        DEFAULT_FRIENDLY_JSONBIN_MASTER_KEY,
-    };
+    return localStorage.getItem(SESSION_STORAGE_2FA_VERIFIED_UID_KEY) === uid;
   } catch {
-    return {
-      isAuthenticated: false,
-      twoFactorVerified: false,
-      playerName: '',
-      binId: DEFAULT_JSONBIN_BIN_ID,
-      masterKey: DEFAULT_JSONBIN_MASTER_KEY,
-      friendlyBinId: DEFAULT_FRIENDLY_JSONBIN_BIN_ID,
-      friendlyMasterKey: DEFAULT_FRIENDLY_JSONBIN_MASTER_KEY,
-    };
+    return false;
   }
 }
 
-export function saveSession(session: SessionConfig): void {
+export function setTwoFactorVerifiedForUid(uid: string): void {
   try {
-    localStorage.setItem(LOCAL_STORAGE_AUTH_KEY, JSON.stringify(session));
+    localStorage.setItem(SESSION_STORAGE_2FA_VERIFIED_UID_KEY, uid);
   } catch {
     // Ignore
   }
 }
 
-export function clearSession(): void {
+export function clearTwoFactorVerified(): void {
   try {
-    const current = getSavedSession();
-    localStorage.setItem(
-      LOCAL_STORAGE_AUTH_KEY,
-      JSON.stringify({
-        ...current,
-        isAuthenticated: false,
-        twoFactorVerified: false,
-      })
-    );
+    localStorage.removeItem(SESSION_STORAGE_2FA_VERIFIED_UID_KEY);
   } catch {
     // Ignore
   }
 }
 
-export function createEmptyDatabase(): FideLedgerDatabase {
+export function createEmptyDatabase(uid = 'default_player'): FideLedgerDatabase {
   return {
     version: 1,
     updatedAt: new Date().toISOString(),
-    profile: { ...DEFAULT_PLAYER_PROFILE },
+    profile: { ...DEFAULT_PLAYER_PROFILE, uid },
     opponents: [],
     tournaments: [],
     games: [],
@@ -241,7 +192,6 @@ export function deduplicateOpponents(opponents: OpponentPlayer[]): OpponentPlaye
 /**
  * Reconstruit ou synchronise automatiquement la liste des joueurs affrontés
  * à partir des parties existantes UNIQUEMENT si un joueur n'est pas encore dans `opponents`.
- * Ne remplace jamais les Elos ou le nom d'un joueur déjà existant !
  */
 export function syncOpponentsWithGames(
   opponents: OpponentPlayer[],
@@ -316,11 +266,15 @@ export function syncOpponentsWithGames(
   return deduplicateOpponents(list);
 }
 
-function normalizeTournamentsArray(rawTournaments: unknown, defaultElo = 1500): Tournament[] {
+function normalizeTournamentsArray(
+  rawTournaments: unknown,
+  defaultElo = 1500,
+  ownerId = 'default_player'
+): Tournament[] {
   if (!Array.isArray(rawTournaments)) return [];
   return rawTournaments.map((t: Partial<Tournament>, idx: number) => ({
     id: t.id || `tourney_${idx + 1}`,
-    ownerId: 'default_player',
+    ownerId: t.ownerId || ownerId,
     name: t.name || 'Tournoi',
     location: t.location || 'France',
     startDate: t.startDate || new Date().toISOString().slice(0, 10),
@@ -358,7 +312,8 @@ function normalizeGamesArray(
   rawGames: unknown,
   tournaments: Tournament[],
   defaultElo = 1500,
-  isFriendly = false
+  isFriendly = false,
+  ownerId = 'default_player'
 ): FideGame[] {
   if (!Array.isArray(rawGames)) return [];
   return rawGames.map((g: Partial<FideGame>, idx: number) => {
@@ -373,7 +328,7 @@ function normalizeGamesArray(
 
     return {
       id: g.id || `game_${idx + 1}`,
-      ownerId: 'default_player',
+      ownerId: g.ownerId || ownerId,
       tournamentId: isFree
         ? FREE_GAME_TOURNAMENT_ID
         : g.tournamentId || (tournaments[0]?.id ?? FREE_GAME_TOURNAMENT_ID),
@@ -426,7 +381,7 @@ function normalizeOpponentsArray(rawOpps: unknown): OpponentPlayer[] {
       isEloUnknown ||
       Boolean(o.isStandardEloUnknown) ||
       (o.standardElo === undefined && o.elo === undefined) ||
-      (Number(o.standardElo ?? o.elo) <= 0);
+      Number(o.standardElo ?? o.elo) <= 0;
 
     const isRapidEloUnknown =
       isEloUnknown ||
@@ -445,12 +400,8 @@ function normalizeOpponentsArray(rawOpps: unknown): OpponentPlayer[] {
     const stdElo = isStandardEloUnknown
       ? 0
       : Number(o.standardElo ?? o.elo) || 0;
-    const rapidElo = isRapidEloUnknown
-      ? 0
-      : Number(o.rapidElo) || 0;
-    const blitzElo = isBlitzEloUnknown
-      ? 0
-      : Number(o.blitzElo) || 0;
+    const rapidElo = isRapidEloUnknown ? 0 : Number(o.rapidElo) || 0;
+    const blitzElo = isBlitzEloUnknown ? 0 : Number(o.blitzElo) || 0;
 
     return {
       id: o.id || `opp_${idx + 1}`,
@@ -475,7 +426,7 @@ function normalizeOpponentsArray(rawOpps: unknown): OpponentPlayer[] {
   });
 }
 
-function normalizeDatabasePayload(raw: unknown): FideLedgerDatabase {
+export function normalizeDatabasePayload(raw: unknown): FideLedgerDatabase {
   if (!raw || typeof raw !== 'object') {
     return createEmptyDatabase();
   }
@@ -500,8 +451,10 @@ function normalizeDatabasePayload(raw: unknown): FideLedgerDatabase {
           .slice(0, 64)
       : '';
 
+  const ownerUid = rawProfile.uid || 'default_player';
+
   const profile: PlayerProfile = {
-    uid: 'default_player',
+    uid: ownerUid,
     displayName: rawProfile.displayName || DEFAULT_PLAYER_PROFILE.displayName,
     fideId: rawProfile.fideId ?? '',
     ffeId: rawProfile.ffeId ?? '',
@@ -536,12 +489,15 @@ function normalizeDatabasePayload(raw: unknown): FideLedgerDatabase {
 
   const tournaments = normalizeTournamentsArray(
     payload.tournaments,
-    profile.standardElo
+    profile.standardElo,
+    ownerUid
   );
   const games = normalizeGamesArray(
     payload.games,
     tournaments,
-    profile.standardElo
+    profile.standardElo,
+    false,
+    ownerUid
   );
   const rawOpponents = normalizeOpponentsArray(payload.opponents);
   const opponents = syncOpponentsWithGames(rawOpponents, games);
@@ -563,7 +519,7 @@ function normalizeDatabasePayload(raw: unknown): FideLedgerDatabase {
 
         return {
           id: r.id || `rating_${idx + 1}`,
-          ownerId: 'default_player',
+          ownerId: r.ownerId || ownerUid,
           period: r.period || new Date().toISOString().slice(0, 7),
           standardElo: Number(r.standardElo) || profile.standardElo,
           rapidElo: Number(r.rapidElo) || profile.rapidElo,
@@ -606,7 +562,9 @@ function normalizeDatabasePayload(raw: unknown): FideLedgerDatabase {
   };
 }
 
-export function normalizeFriendlyDatabasePayload(raw: unknown): FriendlyLedgerDatabase {
+export function normalizeFriendlyDatabasePayload(
+  raw: unknown
+): FriendlyLedgerDatabase {
   if (!raw || typeof raw !== 'object') {
     return createEmptyFriendlyDatabase();
   }
@@ -669,15 +627,14 @@ export function loadFriendlyLocalCache(): FriendlyLedgerDatabase | null {
 
 export function saveFriendlyLocalCache(dbData: FriendlyLedgerDatabase): void {
   try {
-    localStorage.setItem(LOCAL_STORAGE_FRIENDLY_CACHE_KEY, JSON.stringify(dbData));
+    localStorage.setItem(
+      LOCAL_STORAGE_FRIENDLY_CACHE_KEY,
+      JSON.stringify(dbData)
+    );
   } catch {
     // Ignore
   }
 }
-
-const LOCAL_STORAGE_PENDING_SYNC_KEY = 'chess_ledger_pending_sync_v1';
-const LOCAL_STORAGE_LAST_BACKUP_AT_KEY = 'chess_ledger_last_backup_at_v1';
-const LOCAL_STORAGE_READONLY_LOCK_KEY = 'chess_ledger_readonly_lock_v1';
 
 export interface PendingSyncEntry {
   pending: boolean;
@@ -862,10 +819,6 @@ export function createLocalSnapshot(
   }
 }
 
-/**
- * Crée un snapshot automatique intelligent (soit forcé avant une action critique,
- * soit périodique toutes les 5 minutes si des données ont changé).
- */
 export function createAutoSnapshotIfSignificant(
   ledger: 'fide' | 'friendly',
   reason: string,
@@ -884,7 +837,10 @@ export function createAutoSnapshotIfSignificant(
     const elapsedMs =
       Date.now() - new Date(latestForLedger.createdAt).getTime();
     const currentSummary = `${payload.tournaments.length} tournoi(s) · ${payload.games.length} partie(s) · ${payload.opponents.length} joueur(s)`;
-    if (elapsedMs < 5 * 60 * 1000 && latestForLedger.summary === currentSummary) {
+    if (
+      elapsedMs < 5 * 60 * 1000 &&
+      latestForLedger.summary === currentSummary
+    ) {
       return current;
     }
   }
@@ -927,7 +883,8 @@ export function detectSuspiciousFideDataDrop(
   const wipeRatings =
     prev.ratingHistory.length >= 2 && next.ratingHistory.length === 0;
   const massLossTournaments =
-    prev.tournaments.length >= 4 && lostTournaments >= Math.ceil(prev.tournaments.length * 0.5);
+    prev.tournaments.length >= 4 &&
+    lostTournaments >= Math.ceil(prev.tournaments.length * 0.5);
   const massLossGames =
     prev.games.length >= 6 && lostGames >= Math.ceil(prev.games.length * 0.5);
 
@@ -940,9 +897,10 @@ export function detectSuspiciousFideDataDrop(
 
   return {
     isSuspicious,
-    reason: wipeGames || wipeTournaments
-      ? 'Cette opération supprimerait la quasi-totalité de vos tournois ou parties classées.'
-      : 'Une baisse importante et inhabituelle du nombre de données a été détectée avant sauvegarde.',
+    reason:
+      wipeGames || wipeTournaments
+        ? 'Cette opération supprimerait la quasi-totalité de vos tournois ou parties classées.'
+        : 'Une baisse importante et inhabituelle du nombre de données a été détectée avant sauvegarde.',
     details: [
       {
         label: 'Tournois FIDE',
@@ -960,7 +918,10 @@ export function detectSuspiciousFideDataDrop(
         ? [
             {
               label: 'Éléments retirés',
-              value: `${Math.max(0, lostTournaments)} tournoi(s), ${Math.max(0, lostGames)} partie(s), ${Math.max(0, lostRatings)} mois`,
+              value: `${Math.max(0, lostTournaments)} tournoi(s), ${Math.max(
+                0,
+                lostGames
+              )} partie(s), ${Math.max(0, lostRatings)} mois`,
             },
           ]
         : []),
@@ -1037,7 +998,9 @@ export function parseAndValidateBackupJson(jsonText: string): ParsedBackupFile {
   try {
     raw = JSON.parse(jsonText);
   } catch {
-    throw new Error('Fichier JSON invalide ou corrompu (syntaxe impossible à lire).');
+    throw new Error(
+      'Fichier JSON invalide ou corrompu (syntaxe impossible à lire).'
+    );
   }
 
   if (!raw || typeof raw !== 'object') {
@@ -1046,7 +1009,6 @@ export function parseAndValidateBackupJson(jsonText: string): ParsedBackupFile {
 
   const obj = raw as Record<string, unknown>;
 
-  // Format sauvegarde complète combinée (FIDE + Amical)
   if (
     obj.backupType === 'fide_chess_ledger_full_backup' &&
     obj.fideDb &&
@@ -1070,7 +1032,6 @@ export function parseAndValidateBackupJson(jsonText: string): ParsedBackupFile {
     };
   }
 
-  // Format Base Amicale (#2)
   if (obj.ledgerType === 'friendly_chess_ledger') {
     const db = normalizeFriendlyDatabasePayload(obj);
     return {
@@ -1084,7 +1045,6 @@ export function parseAndValidateBackupJson(jsonText: string): ParsedBackupFile {
     };
   }
 
-  // Format Base Classée FIDE (#1)
   if (
     'profile' in obj ||
     'ratingHistory' in obj ||
@@ -1134,9 +1094,26 @@ export function mergeFideDatabases(
     (r) => !existingRPeriods.has(r.period)
   );
 
+  const hasCurrentCustomProfile =
+    current.tournaments.length > 0 ||
+    current.games.length > 0 ||
+    current.ratingHistory.length > 0;
+
   return {
     merged: {
       ...current,
+      profile: hasCurrentCustomProfile
+        ? {
+            ...current.profile,
+            twoFactorAuth:
+              current.profile.twoFactorAuth ?? incoming.profile.twoFactorAuth,
+          }
+        : {
+            ...incoming.profile,
+            uid: current.profile.uid,
+            twoFactorAuth:
+              current.profile.twoFactorAuth ?? incoming.profile.twoFactorAuth,
+          },
       tournaments: [...current.tournaments, ...addedT],
       games: [...current.games, ...addedG],
       opponents: deduplicateOpponents([...current.opponents, ...addedO]),
@@ -1184,126 +1161,55 @@ export function mergeFriendlyDatabases(
 }
 
 // ==========================================
-// REQUÊTES JSONBIN #1 (PARTIES CLASSÉES FIDE)
+// ASSISTANT DE MIGRATION PONCTUELLE DEPUIS L'ANCIEN JSONBIN
 // ==========================================
 
-export async function fetchDatabaseFromJsonBin(
-  binId = DEFAULT_JSONBIN_BIN_ID,
-  masterKey = DEFAULT_JSONBIN_MASTER_KEY
-): Promise<FideLedgerDatabase> {
-  const response = await fetch(`https://api.jsonbin.io/v3/b/${binId}/latest`, {
-    method: 'GET',
-    headers: {
-      'X-Master-Key': masterKey,
-      'X-Bin-Meta': 'false',
-    },
-  });
+export async function fetchLegacyJsonBinForMigration(
+  fideBinId = LEGACY_JSONBIN_FIDE_BIN_ID,
+  fideMasterKey = LEGACY_JSONBIN_FIDE_MASTER_KEY,
+  friendlyBinId = LEGACY_JSONBIN_FRIENDLY_BIN_ID,
+  friendlyMasterKey = LEGACY_JSONBIN_FRIENDLY_MASTER_KEY
+): Promise<{
+  fideDb: FideLedgerDatabase;
+  friendlyDb: FriendlyLedgerDatabase;
+}> {
+  const [fideRes, friendlyRes] = await Promise.all([
+    fetch(`https://api.jsonbin.io/v3/b/${fideBinId.trim()}/latest`, {
+      method: 'GET',
+      headers: {
+        'X-Master-Key': fideMasterKey.trim(),
+        'X-Bin-Meta': 'false',
+      },
+    }),
+    fetch(`https://api.jsonbin.io/v3/b/${friendlyBinId.trim()}/latest`, {
+      method: 'GET',
+      headers: {
+        'X-Master-Key': friendlyMasterKey.trim(),
+        'X-Bin-Meta': 'false',
+      },
+    }),
+  ]);
 
-  if (!response.ok) {
-    const errorText = await response.text().catch(() => '');
+  if (!fideRes.ok) {
+    const errText = await fideRes.text().catch(() => '');
     throw new Error(
-      `Erreur lecture JSONBin FIDE (${response.status}): ${errorText || response.statusText}`
+      `Impossible de lire l’ancien JSONBin FIDE (${fideRes.status}) : ${errText || fideRes.statusText}`
+    );
+  }
+  if (!friendlyRes.ok) {
+    const errText = await friendlyRes.text().catch(() => '');
+    throw new Error(
+      `Impossible de lire l’ancien JSONBin Amical (${friendlyRes.status}) : ${errText || friendlyRes.statusText}`
     );
   }
 
-  const json = await response.json();
-  const normalized = normalizeDatabasePayload(json);
-  saveLocalCache(normalized);
-  return normalized;
-}
+  const [fideJson, friendlyJson] = await Promise.all([
+    fideRes.json(),
+    friendlyRes.json(),
+  ]);
 
-export async function saveDatabaseToJsonBin(
-  dbData: FideLedgerDatabase,
-  binId = DEFAULT_JSONBIN_BIN_ID,
-  masterKey = DEFAULT_JSONBIN_MASTER_KEY
-): Promise<FideLedgerDatabase> {
-  const payloadToSave: FideLedgerDatabase = {
-    ...dbData,
-    opponents: deduplicateOpponents(dbData.opponents),
-    version: (dbData.version || 1) + 1,
-    updatedAt: new Date().toISOString(),
+  return {
+    fideDb: normalizeDatabasePayload(fideJson),
+    friendlyDb: normalizeFriendlyDatabasePayload(friendlyJson),
   };
-
-  saveLocalCache(payloadToSave);
-
-  const response = await fetch(`https://api.jsonbin.io/v3/b/${binId}`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Master-Key': masterKey,
-    },
-    body: JSON.stringify(payloadToSave),
-  });
-
-  if (!response.ok) {
-    const errorText = await response.text().catch(() => '');
-    throw new Error(
-      `Erreur sauvegarde JSONBin FIDE (${response.status}): ${errorText || response.statusText}`
-    );
-  }
-
-  return payloadToSave;
-}
-
-// ==========================================
-// REQUÊTES JSONBIN #2 (PARTIES AMICALES - INDÉPENDANT)
-// ==========================================
-
-export async function fetchFriendlyDatabaseFromJsonBin(
-  binId = DEFAULT_FRIENDLY_JSONBIN_BIN_ID,
-  masterKey = DEFAULT_FRIENDLY_JSONBIN_MASTER_KEY
-): Promise<FriendlyLedgerDatabase> {
-  const response = await fetch(`https://api.jsonbin.io/v3/b/${binId}/latest`, {
-    method: 'GET',
-    headers: {
-      'X-Master-Key': masterKey,
-      'X-Bin-Meta': 'false',
-    },
-  });
-
-  if (!response.ok) {
-    const errorText = await response.text().catch(() => '');
-    throw new Error(
-      `Erreur lecture JSONBin Amical (${response.status}): ${errorText || response.statusText}`
-    );
-  }
-
-  const json = await response.json();
-  const normalized = normalizeFriendlyDatabasePayload(json);
-  saveFriendlyLocalCache(normalized);
-  return normalized;
-}
-
-export async function saveFriendlyDatabaseToJsonBin(
-  dbData: FriendlyLedgerDatabase,
-  binId = DEFAULT_FRIENDLY_JSONBIN_BIN_ID,
-  masterKey = DEFAULT_FRIENDLY_JSONBIN_MASTER_KEY
-): Promise<FriendlyLedgerDatabase> {
-  const payloadToSave: FriendlyLedgerDatabase = {
-    ...dbData,
-    ledgerType: 'friendly_chess_ledger',
-    opponents: deduplicateOpponents(dbData.opponents),
-    version: (dbData.version || 1) + 1,
-    updatedAt: new Date().toISOString(),
-  };
-
-  saveFriendlyLocalCache(payloadToSave);
-
-  const response = await fetch(`https://api.jsonbin.io/v3/b/${binId}`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Master-Key': masterKey,
-    },
-    body: JSON.stringify(payloadToSave),
-  });
-
-  if (!response.ok) {
-    const errorText = await response.text().catch(() => '');
-    throw new Error(
-      `Erreur sauvegarde JSONBin Amical (${response.status}): ${errorText || response.statusText}`
-    );
-  }
-
-  return payloadToSave;
 }

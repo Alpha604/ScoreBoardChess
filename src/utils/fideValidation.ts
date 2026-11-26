@@ -36,7 +36,7 @@ const VALID_FORMATS: TournamentFormat[] = [
   'Team',
   'Knockout',
 ];
-const VALID_STATUSES: TournamentStatus[] = ['upcoming', 'ongoing', 'completed', 'paused'];
+const VALID_STATUSES: TournamentStatus[] = ['upcoming', 'ongoing', 'completed', 'paused', 'archived'];
 const VALID_COLORS: PlayerColor[] = ['White', 'Black'];
 const VALID_RESULTS: GameResult[] = ['1-0', '0-1', '1/2-1/2'];
 const VALID_TERMINATIONS: GameTermination[] = [
@@ -108,7 +108,7 @@ export function sanitizePlayerProfilePayload(
     displayName: sanitizeString(input.displayName, 80, 'Mon Profil FIDE'),
     fideId: rawFideId,
     ffeId: rawFfeId,
-    federation: fed || 'FRA',
+    federation: fed.length >= 2 ? fed : 'FRA',
     club: sanitizeString(input.club, 100, ''),
     fideTitle: validTitle,
     birthYear: Math.round(
@@ -364,11 +364,13 @@ export function sanitizeOpponentPayload(
     isRapidEloUnknown,
     isBlitzEloUnknown,
     title: VALID_TITLES.includes(input.title) ? input.title : 'None',
-    federation:
-      (input.federation || 'FRA')
+    federation: (() => {
+      const fed = (input.federation || 'FRA')
         .toUpperCase()
         .replace(/[^A-Z]/g, '')
-        .slice(0, 4) || 'FRA',
+        .slice(0, 4);
+      return fed.length >= 2 ? fed : 'FRA';
+    })(),
     club: sanitizeString(input.club, 100, ''),
     notes: sanitizeString(input.notes, 1000, ''),
   };
@@ -457,11 +459,11 @@ export function sanitizeFideGamePayload(
   const oppTitle = VALID_TITLES.includes(input.opponentTitle)
     ? input.opponentTitle
     : 'None';
-  const oppFed =
-    (input.opponentFederation || 'FRA')
-      .toUpperCase()
-      .replace(/[^A-Z]/g, '')
-      .slice(0, 4) || 'FRA';
+  const rawOppFed = (input.opponentFederation || 'FRA')
+    .toUpperCase()
+    .replace(/[^A-Z]/g, '')
+    .slice(0, 4);
+  const oppFed = rawOppFed.length >= 2 ? rawOppFed : 'FRA';
   const res = VALID_RESULTS.includes(input.result) ? input.result : '1/2-1/2';
   const score = getPlayerScoreFromResult(res, color);
   const validK = VALID_K.includes(input.kFactorUsed) ? input.kFactorUsed : 20;

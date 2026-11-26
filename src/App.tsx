@@ -4,6 +4,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { onAuthStateChanged, signOut, User } from 'firebase/auth';
 import {
   AlertCircle,
   ArrowUpRight,
@@ -11,6 +12,7 @@ import {
   Crown,
   Database,
   Download,
+  Flame,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -30,6 +32,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import firebaseConfig from '../firebase-applet-config.json';
 import { EloEvolutionChart } from './components/EloEvolutionChart';
 import { FederationFlag } from './components/FederationFlag';
 import { FriendlySection } from './components/FriendlySection';
@@ -42,24 +45,28 @@ import { SettingsSection } from './components/SettingsSection';
 import { StatisticsSection } from './components/StatisticsSection';
 import { TournamentsSection } from './components/TournamentsSection';
 import { TwoFactorChallengeModal } from './components/TwoFactorChallengeModal';
+import { auth } from './firebase';
+import {
+  createEmptyKnownSets,
+  FirestoreKnownSets,
+  subscribeToUserLedgers,
+  syncFideLedgerToFirestore,
+  syncFriendlyLedgerToFirestore,
+} from './services/firebaseLedgerService';
 import {
   addDeletedItemToVault,
-  BinSyncStatus,
   clearDeletedVault,
-  clearSession,
+  clearTwoFactorVerified,
   createAutoSnapshotIfSignificant,
   createEmptyDatabase,
   createEmptyFriendlyDatabase,
   createLocalSnapshot,
   deduplicateOpponents,
-  DEFAULT_FRIENDLY_JSONBIN_BIN_ID,
-  DEFAULT_FRIENDLY_JSONBIN_MASTER_KEY,
   DeletedVaultItem,
   deleteLocalSnapshot,
   detectSuspiciousFideDataDrop,
   detectSuspiciousFriendlyDataDrop,
-  fetchDatabaseFromJsonBin,
-  fetchFriendlyDatabaseFromJsonBin,
+  fetchLegacyJsonBinForMigration,
   FideLedgerDatabase,
   FriendlyLedgerDatabase,
   getDeletedVaultItems,
@@ -67,7 +74,8 @@ import {
   getLocalSnapshots,
   getPendingSyncState,
   getReadOnlyLockState,
-  getSavedSession,
+  isTwoFactorVerifiedForUid,
+  LedgerSyncStatus,
   loadFriendlyLocalCache,
   loadLocalCache,
   LocalSnapshotItem,
@@ -77,16 +85,12 @@ import {
   ParsedBackupFile,
   PendingSyncState,
   removeDeletedItemFromVault,
-  saveDatabaseToJsonBin,
-  saveFriendlyDatabaseToJsonBin,
   saveFriendlyLocalCache,
   saveLocalCache,
   saveReadOnlyLockState,
-  saveSession,
-  SessionConfig,
   setPendingSyncForLedger,
   syncOpponentsWithGames,
-} from './services/jsonbinService';
+} from './services/ledgerStorageService';
 import {
   FideGame,
   MonthlyRatingRecord,
@@ -122,12 +126,26 @@ type ActiveTab =
   | 'settings';
 
 export default function App() {
-  const [session, setSession] = useState<SessionConfig>(() => getSavedSession());
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState<boolean>(false);
+  const [twoFactorVerified, setTwoFactorVerified] = useState<boolean>(false);
+  const [syncNonce, setSyncNonce] = useState<number>(0);
+  const [initialLoadComplete, setInitialLoadComplete] = useState<boolean>(false);
+
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
   const [selectedTournamentFilter, setSelectedTournamentFilter] = useState<string>('');
   const [selectedOpponentId, setSelectedOpponentId] = useState<string | null>(null);
   const [inspectedGame, setInspectedGame] = useState<FideGame | null>(null);
+
+  // Sauvegarde en mémoire de l'éventuel cache local pré-existant (utile pour migration 1-clic)
+  const initialLocalBackupRef = useRef<{
+    fide: FideLedgerDatabase | null;
+    friendly: FriendlyLedgerDatabase | null;
+  }>({
+    fide: loadLocalCache(),
+    friendly: loadFriendlyLocalCache(),
+  });
 
   // Base #1 : Parties Classées FIDE
   const [dbState, setDbState] = useState<FideLedgerDatabase>(() => {
@@ -139,23 +157,23 @@ export default function App() {
     return loadFriendlyLocalCache() || createEmptyFriendlyDatabase();
   });
 
-  // Statuts des 2 JSONBin (avec suivi économe des requêtes)
-  const [fideStatus, setFideStatus] = useState<BinSyncStatus>(() => ({
-    binId: getSavedSession().binId,
+  // Statuts des 2 bases Cloud Firestore (temps réel)
+  const [fideStatus, setFideStatus] = useState<LedgerSyncStatus>(() => ({
+    targetLabel: `Firestore · ${firebaseConfig.projectId}`,
     state: loadLocalCache() ? 'local_cache' : 'idle',
     lastSyncedAt: loadLocalCache()?.updatedAt || null,
     lastError: null,
-    getRequestsCount: 0,
-    putRequestsCount: 0,
+    readsCount: 0,
+    writesCount: 0,
   }));
 
-  const [friendlyStatus, setFriendlyStatus] = useState<BinSyncStatus>(() => ({
-    binId: getSavedSession().friendlyBinId || DEFAULT_FRIENDLY_JSONBIN_BIN_ID,
+  const [friendlyStatus, setFriendlyStatus] = useState<LedgerSyncStatus>(() => ({
+    targetLabel: `Firestore Amical · ${firebaseConfig.projectId}`,
     state: loadFriendlyLocalCache() ? 'local_cache' : 'idle',
     lastSyncedAt: loadFriendlyLocalCache()?.updatedAt || null,
     lastError: null,
-    getRequestsCount: 0,
-    putRequestsCount: 0,
+    readsCount: 0,
+    writesCount: 0,
   }));
 
   // Cache local : Corbeille de secours, Points de restauration & Garde-fous
@@ -191,12 +209,14 @@ export default function App() {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [isSyncingFriendly, setIsSyncingFriendly] = useState<boolean>(false);
+  const [isMigratingLegacy, setIsMigratingLegacy] = useState<boolean>(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState<boolean>(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
-  // Refs pour éviter toute requête automatique superflue
-  const hasFetchedFideOnceRef = useRef(false);
-  const hasFetchedFriendlyOnceRef = useRef(false);
+  const knownSetsRef = useRef<FirestoreKnownSets>(createEmptyKnownSets());
+  const prevSyncedFideRef = useRef<FideLedgerDatabase | null>(null);
+  const prevSyncedFriendlyRef = useRef<FriendlyLedgerDatabase | null>(null);
+  const currentUid = firebaseUser?.uid || 'default_player';
 
   const profile = dbState.profile;
   const opponents = dbState.opponents || [];
@@ -247,184 +267,253 @@ export default function App() {
     return () => window.removeEventListener('beforeunload', handler);
   }, [isSyncing, isSyncingFriendly, pendingSync]);
 
-  // Lecture JSONBin #1 (Parties Classées FIDE) avec protection anti-écrasement des modifs locales
-  const loadFromJsonBin = useCallback(
-    async (customSession?: SessionConfig, forceCloudOverwrite = false) => {
-      const target = customSession || session;
-      if (getPendingSyncState().fide.pending && !forceCloudOverwrite) {
-        setSnapshots(
-          createAutoSnapshotIfSignificant(
-            'fide',
-            'Protection avant lecture Cloud (modifs en attente)',
-            dbState,
-            true
-          )
-        );
-        setErrorBanner(
-          'Synchro Cloud bloquée par sécurité : vous avez des modifications locales non envoyées sur JSONBin. Cliquez sur « Réessayer l’envoi JSONBin » pour ne rien perdre.'
-        );
-        return;
-      }
+  // Écoute de l'authentification Firebase
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (user) => {
+      setFirebaseUser(user);
+      setTwoFactorVerified(user ? isTwoFactorVerifiedForUid(user.uid) : false);
+      setAuthReady(true);
+    });
+    return () => unsub();
+  }, []);
 
-      setIsLoading(true);
-      setErrorBanner(null);
-      setFideStatus((prev) => ({
-        ...prev,
-        binId: target.binId,
-        state: 'syncing',
-        lastError: null,
-      }));
-      try {
-        const remoteData = await fetchDatabaseFromJsonBin(
-          target.binId,
-          target.masterKey
-        );
-        if (
-          dbState.games.length > remoteData.games.length ||
-          dbState.tournaments.length > remoteData.tournaments.length
-        ) {
-          setSnapshots(
-            createAutoSnapshotIfSignificant(
-              'fide',
-              'Sauvegarde auto avant synchro Cloud',
-              dbState,
-              true
-            )
-          );
-        }
-        setDbState(remoteData);
-        setFideStatus((prev) => ({
-          ...prev,
-          binId: target.binId,
-          state: 'synced',
-          lastSyncedAt: new Date().toISOString(),
-          lastError: null,
-          getRequestsCount: prev.getRequestsCount + 1,
-        }));
-      } catch (err) {
-        const msg =
-          err instanceof Error
-            ? err.message
-            : 'Impossible de charger les données depuis le JSONBin Classé.';
-        setErrorBanner(msg);
-        setFideStatus((prev) => ({
-          ...prev,
-          binId: target.binId,
-          state: 'error',
-          lastError: msg,
-          getRequestsCount: prev.getRequestsCount + 1,
-        }));
-      } finally {
+  // Abonnements temps réel Firestore (`onSnapshot`) sur les 8 collections dès que Auth + A2F sont validés
+  useEffect(() => {
+    if (!authReady || !firebaseUser || !twoFactorVerified) return;
+
+    const uid = firebaseUser.uid;
+    const loadedStreams = new Set<string>();
+    setIsLoading(true);
+    setInitialLoadComplete(false);
+    setFideStatus((prev) => ({
+      ...prev,
+      targetLabel: firebaseUser.email || uid,
+      state: 'syncing',
+      lastError: null,
+    }));
+    setFriendlyStatus((prev) => ({
+      ...prev,
+      targetLabel: `Amical · ${firebaseUser.email || uid}`,
+      state: 'syncing',
+      lastError: null,
+    }));
+
+    const markStreamLoaded = (streamName: string) => {
+      loadedStreams.add(streamName);
+      if (loadedStreams.size >= 8) {
+        setInitialLoadComplete(true);
         setIsLoading(false);
       }
-    },
-    [session, dbState]
-  );
+    };
 
-  // Lecture JSONBin #2 (Parties Amicales) avec protection anti-écrasement
-  const loadFriendlyFromJsonBin = useCallback(
-    async (customSession?: SessionConfig, forceCloudOverwrite = false) => {
-      const target = customSession || session;
-      if (getPendingSyncState().friendly.pending && !forceCloudOverwrite) {
-        setSnapshots(
-          createAutoSnapshotIfSignificant(
-            'friendly',
-            'Protection avant lecture Cloud Amical (modifs en attente)',
-            friendlyDbState,
-            true
-          )
-        );
-        setErrorBanner(
-          'Synchro Cloud Amical bloquée par sécurité : des modifications locales attendent d’être envoyées vers JSONBin #2.'
-        );
-        return;
-      }
-
-      const fBinId = target.friendlyBinId || DEFAULT_FRIENDLY_JSONBIN_BIN_ID;
-      const fKey =
-        target.friendlyMasterKey ||
-        target.masterKey ||
-        DEFAULT_FRIENDLY_JSONBIN_MASTER_KEY;
-
-      setIsSyncingFriendly(true);
-      setFriendlyStatus((prev) => ({
-        ...prev,
-        binId: fBinId,
-        state: 'syncing',
-        lastError: null,
-      }));
-      try {
-        const remoteFriendly = await fetchFriendlyDatabaseFromJsonBin(
-          fBinId,
-          fKey
-        );
-        if (
-          friendlyDbState.games.length > remoteFriendly.games.length ||
-          friendlyDbState.tournaments.length > remoteFriendly.tournaments.length
-        ) {
-          setSnapshots(
-            createAutoSnapshotIfSignificant(
-              'friendly',
-              'Sauvegarde auto Amical avant synchro Cloud',
-              friendlyDbState,
-              true
-            )
-          );
-        }
-        setFriendlyDbState(remoteFriendly);
-        setFriendlyStatus((prev) => ({
+    const unsub = subscribeToUserLedgers(uid, knownSetsRef.current, {
+      onProfile: (remoteProfile) => {
+        markStreamLoaded('profile');
+        setDbState((prev) => {
+          const nextProfile = remoteProfile || { ...prev.profile, uid };
+          const next = { ...prev, profile: nextProfile };
+          prevSyncedFideRef.current = next;
+          return next;
+        });
+        setFideStatus((prev) => ({
           ...prev,
-          binId: fBinId,
           state: 'synced',
           lastSyncedAt: new Date().toISOString(),
           lastError: null,
-          getRequestsCount: prev.getRequestsCount + 1,
+          readsCount: prev.readsCount + 1,
         }));
-      } catch (err) {
-        const msg =
-          err instanceof Error
-            ? err.message
-            : 'Impossible de lire le JSONBin des Parties Amicales.';
+      },
+      onOpponents: (remoteOpponents) => {
+        markStreamLoaded('opponents');
+        setDbState((prev) => {
+          const next = {
+            ...prev,
+            updatedAt: new Date().toISOString(),
+            opponents: syncOpponentsWithGames(remoteOpponents, prev.games),
+          };
+          prevSyncedFideRef.current = next;
+          if (
+            next.tournaments.length > 0 ||
+            next.games.length > 0 ||
+            next.opponents.length > 0 ||
+            next.ratingHistory.length > 0
+          ) {
+            saveLocalCache(next);
+          }
+          return next;
+        });
+      },
+      onTournaments: (remoteTournaments) => {
+        markStreamLoaded('tournaments');
+        setDbState((prev) => {
+          const next = {
+            ...prev,
+            updatedAt: new Date().toISOString(),
+            tournaments: remoteTournaments,
+          };
+          prevSyncedFideRef.current = next;
+          if (
+            next.tournaments.length > 0 ||
+            next.games.length > 0 ||
+            next.ratingHistory.length > 0
+          ) {
+            saveLocalCache(next);
+          }
+          return next;
+        });
+      },
+      onGames: (remoteGames) => {
+        markStreamLoaded('games');
+        setDbState((prev) => {
+          const next = {
+            ...prev,
+            updatedAt: new Date().toISOString(),
+            games: remoteGames,
+            opponents: syncOpponentsWithGames(prev.opponents, remoteGames),
+          };
+          prevSyncedFideRef.current = next;
+          if (
+            next.tournaments.length > 0 ||
+            next.games.length > 0 ||
+            next.ratingHistory.length > 0
+          ) {
+            saveLocalCache(next);
+          }
+          return next;
+        });
+        setFideStatus((prev) => ({
+          ...prev,
+          state: 'synced',
+          lastSyncedAt: new Date().toISOString(),
+          readsCount: prev.readsCount + 1,
+        }));
+      },
+      onRatingHistory: (remoteRatings) => {
+        markStreamLoaded('ratingHistory');
+        setDbState((prev) => {
+          const next = {
+            ...prev,
+            updatedAt: new Date().toISOString(),
+            ratingHistory: remoteRatings,
+          };
+          prevSyncedFideRef.current = next;
+          if (
+            next.tournaments.length > 0 ||
+            next.games.length > 0 ||
+            next.ratingHistory.length > 0
+          ) {
+            saveLocalCache(next);
+          }
+          return next;
+        });
+      },
+      onFriendlyOpponents: (remoteOpps) => {
+        markStreamLoaded('friendlyOpponents');
+        setFriendlyDbState((prev) => {
+          const next = {
+            ...prev,
+            updatedAt: new Date().toISOString(),
+            opponents: syncOpponentsWithGames(remoteOpps, prev.games),
+          };
+          prevSyncedFriendlyRef.current = next;
+          if (next.tournaments.length > 0 || next.games.length > 0) {
+            saveFriendlyLocalCache(next);
+          }
+          return next;
+        });
+      },
+      onFriendlyTournaments: (remoteTournaments) => {
+        markStreamLoaded('friendlyTournaments');
+        setFriendlyDbState((prev) => {
+          const next = {
+            ...prev,
+            updatedAt: new Date().toISOString(),
+            tournaments: remoteTournaments,
+          };
+          prevSyncedFriendlyRef.current = next;
+          if (next.tournaments.length > 0 || next.games.length > 0) {
+            saveFriendlyLocalCache(next);
+          }
+          return next;
+        });
+      },
+      onFriendlyGames: (remoteGames) => {
+        markStreamLoaded('friendlyGames');
+        setFriendlyDbState((prev) => {
+          const next = {
+            ...prev,
+            updatedAt: new Date().toISOString(),
+            games: remoteGames,
+            opponents: syncOpponentsWithGames(prev.opponents, remoteGames),
+          };
+          prevSyncedFriendlyRef.current = next;
+          if (next.tournaments.length > 0 || next.games.length > 0) {
+            saveFriendlyLocalCache(next);
+          }
+          return next;
+        });
         setFriendlyStatus((prev) => ({
           ...prev,
-          binId: fBinId,
-          state: 'error',
-          lastError: msg,
-          getRequestsCount: prev.getRequestsCount + 1,
+          state: 'synced',
+          lastSyncedAt: new Date().toISOString(),
+          lastError: null,
+          readsCount: prev.readsCount + 1,
         }));
-      } finally {
-        setIsSyncingFriendly(false);
+      },
+      onError: (err, path) => {
+        setIsLoading(false);
+        setInitialLoadComplete(true);
+        let displayMsg = err.message;
+        try {
+          const parsed = JSON.parse(err.message);
+          displayMsg = `Firestore (${parsed.operationType} · ${parsed.path || path}) : ${parsed.error}`;
+        } catch {
+          // Keep raw
+        }
+        setErrorBanner(displayMsg);
+        if (path.startsWith('friendly')) {
+          setFriendlyStatus((prev) => ({
+            ...prev,
+            state: 'error',
+            lastError: displayMsg,
+          }));
+        } else {
+          setFideStatus((prev) => ({
+            ...prev,
+            state: 'error',
+            lastError: displayMsg,
+          }));
+        }
+      },
+    });
+
+    return () => unsub();
+  }, [authReady, firebaseUser, twoFactorVerified, syncNonce]);
+
+  const refreshFromFirestore = useCallback(
+    async (scope: 'fide' | 'friendly' | 'all' = 'all') => {
+      if (!firebaseUser) return;
+      if ((scope === 'fide' || scope === 'all') && getPendingSyncState().fide.pending) {
+        setErrorBanner(
+          'Des modifications FIDE locales attendent encore l’envoi vers Firebase. Utilisez « Réessayer l’envoi Firebase ».'
+        );
+        return;
       }
+      if (
+        (scope === 'friendly' || scope === 'all') &&
+        getPendingSyncState().friendly.pending
+      ) {
+        setErrorBanner(
+          'Des modifications amicales locales attendent encore l’envoi vers Firebase. Utilisez « Réessayer l’envoi Firebase ».'
+        );
+        return;
+      }
+      setSyncNonce((n) => n + 1);
     },
-    [session, friendlyDbState]
+    [firebaseUser]
   );
 
-  // Une seule lecture au démarrage pour le Bin #1
-  useEffect(() => {
-    if (session.isAuthenticated && !hasFetchedFideOnceRef.current) {
-      hasFetchedFideOnceRef.current = true;
-      loadFromJsonBin(session);
-    }
-  }, [session.isAuthenticated, loadFromJsonBin, session]);
-
-  // Lecture paresseuse (1 seule fois) du Bin #2 uniquement quand on ouvre l'onglet Amical
-  useEffect(() => {
-    if (
-      session.isAuthenticated &&
-      activeTab === 'friendly' &&
-      !hasFetchedFriendlyOnceRef.current
-    ) {
-      hasFetchedFriendlyOnceRef.current = true;
-      loadFriendlyFromJsonBin(session);
-    }
-  }, [
-    session.isAuthenticated,
-    activeTab,
-    loadFriendlyFromJsonBin,
-    session,
-  ]);
-
-  // Sauvegarde JSONBin #1 (Parties Classées FIDE) avec Verrou Lecture Seule + Garde-fou Anti-Perte
+  // Sauvegarde Cloud Firestore Base FIDE (#1) avec Verrou Lecture Seule + Garde-fou Anti-Perte
   const persistUpdate = async (
     nextDb: FideLedgerDatabase,
     options?: {
@@ -439,6 +528,9 @@ export default function App() {
       setErrorBanner(lockMsg);
       throw new Error(lockMsg);
     }
+    if (!firebaseUser) {
+      throw new Error('Session Firebase requise pour enregistrer.');
+    }
 
     const finalOpponents = options?.skipAutoCreateOpponentsFromGames
       ? deduplicateOpponents(nextDb.opponents || [])
@@ -446,6 +538,7 @@ export default function App() {
 
     const updatedDb: FideLedgerDatabase = {
       ...nextDb,
+      profile: { ...nextDb.profile, uid: firebaseUser.uid },
       opponents: finalOpponents,
     };
 
@@ -485,59 +578,68 @@ export default function App() {
       state: 'syncing',
       lastError: null,
     }));
+
     try {
-      const saved = await saveDatabaseToJsonBin(
+      const { syncedDb, writesCount } = await syncFideLedgerToFirestore(
+        firebaseUser.uid,
         updatedDb,
-        session.binId,
-        session.masterKey
+        prevSyncedFideRef.current,
+        knownSetsRef.current
       );
-      setDbState(saved);
+      prevSyncedFideRef.current = syncedDb;
+      setDbState(syncedDb);
+      saveLocalCache(syncedDb);
       setPendingSync(setPendingSyncForLedger('fide', false));
       setSnapshots(
         createAutoSnapshotIfSignificant(
           'fide',
           'Sauvegarde auto après modification FIDE',
-          saved,
+          syncedDb,
           false
         )
       );
       setFideStatus((prev) => ({
         ...prev,
-        binId: session.binId,
+        targetLabel: firebaseUser.email || firebaseUser.uid,
         state: 'synced',
-        lastSyncedAt: saved.updatedAt,
+        lastSyncedAt: syncedDb.updatedAt,
         lastError: null,
-        putRequestsCount: prev.putRequestsCount + 1,
+        writesCount: prev.writesCount + Math.max(1, writesCount),
       }));
     } catch (err) {
-      const msg =
+      let msg =
         err instanceof Error
           ? err.message
-          : 'Erreur lors de la sauvegarde dans le JSONBin Classé.';
+          : 'Erreur lors de la synchronisation Cloud Firestore (FIDE).';
+      try {
+        const parsed = JSON.parse(msg);
+        msg = `Firestore (${parsed.operationType} · ${parsed.path || 'fide'}) : ${parsed.error}`;
+      } catch {
+        // Keep raw
+      }
       setPendingSync(setPendingSyncForLedger('fide', true, msg));
       setSnapshots(
         createAutoSnapshotIfSignificant(
           'fide',
-          'Sauvegarde locale (échec envoi JSONBin)',
+          'Sauvegarde locale (échec envoi Firebase)',
           updatedDb,
           true
         )
       );
       setErrorBanner(
-        `${msg} — Vos modifications restent sauvegardées localement ; utilisez « Réessayer l’envoi JSONBin ».`
+        `${msg} — Vos modifications restent sauvegardées localement ; utilisez « Réessayer l’envoi Firebase ».`
       );
       setFideStatus((prev) => ({
         ...prev,
         state: 'error',
         lastError: msg,
-        putRequestsCount: prev.putRequestsCount + 1,
       }));
     } finally {
       setIsSyncing(false);
     }
   };
 
-  // Sauvegarde JSONBin #2 (Parties Amicales - 100% Indépendant) avec Verrou Lecture Seule + Garde-fou
+  // Sauvegarde Cloud Firestore Base Amicale (#2 - 100% Indépendant)
   const persistFriendlyUpdate = async (
     nextFriendlyDb: FriendlyLedgerDatabase,
     options?: {
@@ -551,6 +653,9 @@ export default function App() {
         'Verrou Anti-Fausse Manip actif (Lecture seule) : déverrouillez le cadenas en haut pour modifier ou supprimer.';
       setErrorBanner(lockMsg);
       throw new Error(lockMsg);
+    }
+    if (!firebaseUser) {
+      throw new Error('Session Firebase requise pour enregistrer.');
     }
 
     const finalOpponents = options?.skipAutoCreateOpponentsFromGames
@@ -600,54 +705,55 @@ export default function App() {
     saveFriendlyLocalCache(updatedFriendlyDb);
     setIsSyncingFriendly(true);
     setErrorBanner(null);
-
-    const fBinId = session.friendlyBinId || DEFAULT_FRIENDLY_JSONBIN_BIN_ID;
-    const fKey =
-      session.friendlyMasterKey ||
-      session.masterKey ||
-      DEFAULT_FRIENDLY_JSONBIN_MASTER_KEY;
-
     setFriendlyStatus((prev) => ({
       ...prev,
-      binId: fBinId,
       state: 'syncing',
       lastError: null,
     }));
 
     try {
-      const saved = await saveFriendlyDatabaseToJsonBin(
+      const { syncedDb, writesCount } = await syncFriendlyLedgerToFirestore(
+        firebaseUser.uid,
         updatedFriendlyDb,
-        fBinId,
-        fKey
+        prevSyncedFriendlyRef.current,
+        knownSetsRef.current
       );
-      setFriendlyDbState(saved);
+      prevSyncedFriendlyRef.current = syncedDb;
+      setFriendlyDbState(syncedDb);
+      saveFriendlyLocalCache(syncedDb);
       setPendingSync(setPendingSyncForLedger('friendly', false));
       setSnapshots(
         createAutoSnapshotIfSignificant(
           'friendly',
           'Sauvegarde auto Amical',
-          saved,
+          syncedDb,
           false
         )
       );
       setFriendlyStatus((prev) => ({
         ...prev,
-        binId: fBinId,
+        targetLabel: `Amical · ${firebaseUser.email || firebaseUser.uid}`,
         state: 'synced',
-        lastSyncedAt: saved.updatedAt,
+        lastSyncedAt: syncedDb.updatedAt,
         lastError: null,
-        putRequestsCount: prev.putRequestsCount + 1,
+        writesCount: prev.writesCount + Math.max(1, writesCount),
       }));
     } catch (err) {
-      const msg =
+      let msg =
         err instanceof Error
           ? err.message
-          : 'Erreur lors de la sauvegarde dans le JSONBin Amical.';
+          : 'Erreur lors de la synchronisation Cloud Firestore (Amical).';
+      try {
+        const parsed = JSON.parse(msg);
+        msg = `Firestore (${parsed.operationType} · ${parsed.path || 'friendly'}) : ${parsed.error}`;
+      } catch {
+        // Keep raw
+      }
       setPendingSync(setPendingSyncForLedger('friendly', true, msg));
       setSnapshots(
         createAutoSnapshotIfSignificant(
           'friendly',
-          'Sauvegarde locale Amical (échec envoi JSONBin)',
+          'Sauvegarde locale Amical (échec envoi Firebase)',
           updatedFriendlyDb,
           true
         )
@@ -657,57 +763,126 @@ export default function App() {
       );
       setFriendlyStatus((prev) => ({
         ...prev,
-        binId: fBinId,
         state: 'error',
         lastError: msg,
-        putRequestsCount: prev.putRequestsCount + 1,
       }));
     } finally {
       setIsSyncingFriendly(false);
     }
   };
 
-  const handleLogin = async (
-    newSession: SessionConfig,
-    preloadedDb?: FideLedgerDatabase
-  ) => {
-    const remoteData =
-      preloadedDb ||
-      (await fetchDatabaseFromJsonBin(newSession.binId, newSession.masterKey));
-    if (
-      newSession.playerName &&
-      remoteData.profile.displayName === 'Mon Profil Échecs'
-    ) {
-      remoteData.profile.displayName = newSession.playerName;
-    }
-    const verifiedSession: SessionConfig = {
-      ...newSession,
-      isAuthenticated: true,
-      twoFactorVerified: true,
-    };
-    saveSession(verifiedSession);
-    setSession(verifiedSession);
-    setDbState(remoteData);
-    hasFetchedFideOnceRef.current = true;
-    setFideStatus((prev) => ({
+  const handleAuthenticated = async (uid: string, authenticatedProfile: PlayerProfile) => {
+    setTwoFactorVerified(true);
+    setDbState((prev) => ({
       ...prev,
-      binId: verifiedSession.binId,
-      state: 'synced',
-      lastSyncedAt: new Date().toISOString(),
-      lastError: null,
-      getRequestsCount: prev.getRequestsCount + (preloadedDb ? 0 : 1),
+      profile: { ...authenticatedProfile, uid },
     }));
+    setSyncNonce((n) => n + 1);
   };
 
-  const handleLogout = () => {
-    clearSession();
-    hasFetchedFideOnceRef.current = false;
-    hasFetchedFriendlyOnceRef.current = false;
-    setSession((prev) => ({
-      ...prev,
-      isAuthenticated: false,
-      twoFactorVerified: false,
-    }));
+  const handleLogout = async () => {
+    clearTwoFactorVerified();
+    knownSetsRef.current = createEmptyKnownSets();
+    prevSyncedFideRef.current = null;
+    prevSyncedFriendlyRef.current = null;
+    setTwoFactorVerified(false);
+    setInitialLoadComplete(false);
+    await signOut(auth);
+  };
+
+  const handleMigrateFromLegacyJsonBin = async (params?: {
+    fideBinId?: string;
+    fideMasterKey?: string;
+    friendlyBinId?: string;
+    friendlyMasterKey?: string;
+    mode?: 'merge' | 'replace';
+  }): Promise<string> => {
+    if (!firebaseUser) {
+      throw new Error('Connectez-vous à Firebase avant de lancer la migration.');
+    }
+    const mode = params?.mode || 'merge';
+    setIsMigratingLegacy(true);
+    setErrorBanner(null);
+    try {
+      const legacy = await fetchLegacyJsonBinForMigration(
+        params?.fideBinId,
+        params?.fideMasterKey,
+        params?.friendlyBinId,
+        params?.friendlyMasterKey
+      );
+
+      setSnapshots(
+        createAutoSnapshotIfSignificant(
+          'fide',
+          'Avant migration JSONBin → Firebase',
+          dbState,
+          true
+        )
+      );
+      setSnapshots(
+        createAutoSnapshotIfSignificant(
+          'friendly',
+          'Avant migration JSONBin Amical → Firebase',
+          friendlyDbState,
+          true
+        )
+      );
+
+      const nextFide: FideLedgerDatabase =
+        mode === 'replace'
+          ? {
+              ...legacy.fideDb,
+              profile: {
+                ...legacy.fideDb.profile,
+                uid: firebaseUser.uid,
+                twoFactorAuth:
+                  dbState.profile.twoFactorAuth ??
+                  legacy.fideDb.profile.twoFactorAuth,
+              },
+            }
+          : mergeFideDatabases(dbState, legacy.fideDb).merged;
+
+      const nextFriendly: FriendlyLedgerDatabase =
+        mode === 'replace'
+          ? legacy.friendlyDb
+          : mergeFriendlyDatabases(friendlyDbState, legacy.friendlyDb).merged;
+
+      await persistUpdate(nextFide, {
+        allowSuspiciousDrop: mode === 'replace',
+        bypassReadOnlyLock: true,
+      });
+      await persistFriendlyUpdate(nextFriendly, {
+        allowSuspiciousDrop: mode === 'replace',
+        bypassReadOnlyLock: true,
+      });
+
+      return `Migration JSONBin → Firebase réussie : ${legacy.fideDb.tournaments.length} tournoi(s), ${legacy.fideDb.games.length} partie(s) FIDE, ${legacy.fideDb.ratingHistory.length} mois Elo et ${legacy.friendlyDb.games.length} partie(s) amicale(s) importés.`;
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Impossible de migrer depuis l’ancien JSONBin.';
+      setErrorBanner(msg);
+      throw err;
+    } finally {
+      setIsMigratingLegacy(false);
+    }
+  };
+
+  const handleImportLocalCacheToFirebase = async () => {
+    const cachedFide = initialLocalBackupRef.current.fide;
+    const cachedFriendly = initialLocalBackupRef.current.friendly;
+    if (cachedFide) {
+      const mergedFide = mergeFideDatabases(dbState, cachedFide).merged;
+      await persistUpdate(mergedFide, { bypassReadOnlyLock: true });
+    }
+    if (cachedFriendly) {
+      const mergedFriendly = mergeFriendlyDatabases(
+        friendlyDbState,
+        cachedFriendly
+      ).merged;
+      await persistFriendlyUpdate(mergedFriendly, { bypassReadOnlyLock: true });
+    }
   };
 
   // =========================================================
@@ -715,7 +890,7 @@ export default function App() {
   // =========================================================
 
   const handleSaveProfile = async (input: Omit<PlayerProfile, 'uid'>) => {
-    const cleanProfile = sanitizePlayerProfilePayload('default_player', {
+    const cleanProfile = sanitizePlayerProfilePayload(currentUid, {
       ...input,
       twoFactorAuth: input.twoFactorAuth ?? profile.twoFactorAuth,
     });
@@ -728,7 +903,7 @@ export default function App() {
   const handleUpdateTwoFactorAuth = async (
     next2fa: TwoFactorAuthConfig | undefined
   ) => {
-    const updatedProfile = sanitizePlayerProfilePayload('default_player', {
+    const updatedProfile = sanitizePlayerProfilePayload(currentUid, {
       ...profile,
       twoFactorAuth: next2fa,
     });
@@ -852,7 +1027,7 @@ export default function App() {
       'id' | 'ownerId' | 'tournamentId' | 'tournamentName'
     >[]
   ) => {
-    const clean = sanitizeTournamentPayload('default_player', input);
+    const clean = sanitizeTournamentPayload(currentUid, input);
     const newTournamentId = existingId || `t_${Date.now().toString(36)}`;
     const nextTournaments = existingId
       ? tournaments.map((t) =>
@@ -869,7 +1044,7 @@ export default function App() {
     const createdGames: FideGame[] =
       !existingId && initialGames && initialGames.length > 0
         ? initialGames.map((dg, idx) => ({
-            ...sanitizeFideGamePayload('default_player', {
+            ...sanitizeFideGamePayload(currentUid, {
               ...dg,
               tournamentId: newTournamentId,
               tournamentName: clean.name,
@@ -936,7 +1111,7 @@ export default function App() {
     input: Omit<FideGame, 'id' | 'ownerId'>,
     existingId?: string
   ) => {
-    const clean = sanitizeFideGamePayload('default_player', input);
+    const clean = sanitizeFideGamePayload(currentUid, input);
     const nextGames = existingId
       ? games.map((g) =>
           g.id === existingId ? { ...clean, id: existingId } : g
@@ -995,7 +1170,7 @@ export default function App() {
     input: Omit<MonthlyRatingRecord, 'id' | 'ownerId'>,
     existingId?: string
   ) => {
-    const clean = sanitizeMonthlyRatingPayload('default_player', input);
+    const clean = sanitizeMonthlyRatingPayload(currentUid, input);
     const targetId = existingId || `fide_${clean.period.replace('-', '_')}`;
     const existsAlready = ratingHistory.some(
       (r) => r.id === targetId || r.period === clean.period
@@ -1038,7 +1213,7 @@ export default function App() {
     if (updates.length === 0) return;
     const nextRatings = [...ratingHistory];
     for (const { input, existingId } of updates) {
-      const clean = sanitizeMonthlyRatingPayload('default_player', input);
+      const clean = sanitizeMonthlyRatingPayload(currentUid, input);
       const targetId = existingId || `fide_${clean.period.replace('-', '_')}`;
       const existsIdx = nextRatings.findIndex(
         (r) => r.id === targetId || r.period === clean.period
@@ -1102,7 +1277,7 @@ export default function App() {
   };
 
   const handleLoadSampleData = async () => {
-    const sampleDb = buildSampleFideLedgerDatabase();
+    const sampleDb = buildSampleFideLedgerDatabase(currentUid);
     if (games.length > 0 || tournaments.length > 0) {
       setSnapshots(
         createAutoSnapshotIfSignificant(
@@ -1240,7 +1415,7 @@ export default function App() {
       'id' | 'ownerId' | 'tournamentId' | 'tournamentName'
     >[]
   ) => {
-    const clean = sanitizeTournamentPayload('default_player', input);
+    const clean = sanitizeTournamentPayload(currentUid, input);
     const newTournamentId = existingId || `ft_${Date.now().toString(36)}`;
     const nextTournaments = existingId
       ? friendlyTournaments.map((t) =>
@@ -1257,7 +1432,7 @@ export default function App() {
     const createdGames: FideGame[] =
       !existingId && initialGames && initialGames.length > 0
         ? initialGames.map((dg, idx) => ({
-            ...sanitizeFideGamePayload('default_player', {
+            ...sanitizeFideGamePayload(currentUid, {
               ...dg,
               tournamentId: newTournamentId,
               tournamentName: clean.name,
@@ -1327,7 +1502,7 @@ export default function App() {
     existingId?: string
   ) => {
     const clean = {
-      ...sanitizeFideGamePayload('default_player', input),
+      ...sanitizeFideGamePayload(currentUid, input),
       eloChange: 0,
     };
     const nextGames = existingId
@@ -1380,7 +1555,7 @@ export default function App() {
   };
 
   const handleLoadSampleFriendlyData = async () => {
-    const sampleFriendly = buildSampleFriendlyLedgerDatabase();
+    const sampleFriendly = buildSampleFriendlyLedgerDatabase(currentUid);
     if (friendlyGames.length > 0 || friendlyTournaments.length > 0) {
       setSnapshots(
         createAutoSnapshotIfSignificant(
@@ -1765,12 +1940,14 @@ export default function App() {
     };
   }, [ratingHistory, profile, games, tournaments]);
 
-  // PAGE DE CONNEXION (avec A2F Microsoft Authenticator obligatoire)
-  if (!session.isAuthenticated || !session.twoFactorVerified) {
+  // PAGE DE CONNEXION (Google Firebase Auth + A2F Microsoft Authenticator obligatoire)
+  if (!authReady || !firebaseUser || !twoFactorVerified) {
     return (
       <LoginSection
-        defaultName={profile?.displayName || session.playerName}
-        onLogin={handleLogin}
+        firebaseUser={firebaseUser}
+        authReady={authReady}
+        defaultName={profile?.displayName || firebaseUser?.displayName || 'Mon Profil Échecs'}
+        onAuthenticated={handleAuthenticated}
       />
     );
   }
@@ -1801,7 +1978,7 @@ export default function App() {
   const activeSectionMeta: Record<ActiveTab, { title: string; subtitle: string }> = {
     dashboard: {
       title: 'Tableau de bord',
-      subtitle: 'Vue synthétique du classement FIDE et des performances',
+      subtitle: 'Vue synthétique du classement FIDE et synchronisation Firebase temps réel',
     },
     tournaments: {
       title: 'Tournois classés',
@@ -1821,15 +1998,16 @@ export default function App() {
     },
     friendly: {
       title: 'Parties amicales',
-      subtitle: 'Espace hors classement isolé (Bin #2)',
+      subtitle: 'Espace hors classement isolé (Firebase Firestore)',
     },
     settings: {
-      title: 'Paramètres & Cache',
-      subtitle: 'Synchronisation JSONBin, corbeille et instantanés locaux',
+      title: 'Paramètres & Firebase',
+      subtitle: 'Cloud Firestore temps réel, corbeille locale et sauvegarde .JSON',
     },
   };
 
-  const isAnySyncing = isLoading || isSyncing || isSyncingFriendly;
+  const isAnySyncing =
+    isLoading || isSyncing || isSyncingFriendly || isMigratingLegacy;
 
   return (
     <div className="min-h-screen flex flex-col bg-[#0B0E12] text-[#F1F4F8]">
@@ -1894,7 +2072,7 @@ export default function App() {
               variant={activeTab === 'friendly' ? 'active' : 'ghost'}
               size="lg"
               tooltipPos="right"
-              label="Parties Amicales (Bin #2)"
+              label="Parties Amicales (Firestore)"
               badge={friendlyGames.length}
               onClick={() => setActiveTab('friendly')}
             >
@@ -1905,7 +2083,7 @@ export default function App() {
               variant={activeTab === 'settings' ? 'active' : 'ghost'}
               size="lg"
               tooltipPos="right"
-              label="Paramètres & Cache"
+              label="Paramètres, Firebase & Cache"
               badge={deletedVault.length > 0 ? deletedVault.length : undefined}
               onClick={() => setActiveTab('settings')}
             >
@@ -1922,14 +2100,14 @@ export default function App() {
             tooltipPos="right"
             label={
               isAnySyncing
-                ? 'Synchronisation en cours...'
-                : 'Synchroniser le JSONBin actif'
+                ? 'Synchronisation Firebase en cours...'
+                : 'Actualiser depuis Firebase Firestore'
             }
             disabled={isAnySyncing}
             onClick={() =>
-              activeTab === 'friendly'
-                ? loadFriendlyFromJsonBin()
-                : loadFromJsonBin()
+              refreshFromFirestore(
+                activeTab === 'friendly' ? 'friendly' : 'fide'
+              )
             }
           >
             <RefreshCw
@@ -2033,12 +2211,12 @@ export default function App() {
             variant="surface"
             size="sm"
             tooltipPos="bottom"
-            label="Synchroniser"
+            label="Actualiser Firebase"
             disabled={isAnySyncing}
             onClick={() =>
-              activeTab === 'friendly'
-                ? loadFriendlyFromJsonBin()
-                : loadFromJsonBin()
+              refreshFromFirestore(
+                activeTab === 'friendly' ? 'friendly' : 'fide'
+              )
             }
           >
             <RefreshCw
@@ -2131,12 +2309,12 @@ export default function App() {
                   variant="surface"
                   size="sm"
                   tooltipPos="bottom"
-                  label="Synchroniser JSONBin"
+                  label="Actualiser Firebase Firestore"
                   disabled={isAnySyncing}
                   onClick={() =>
-                    activeTab === 'friendly'
-                      ? loadFriendlyFromJsonBin()
-                      : loadFromJsonBin()
+                    refreshFromFirestore(
+                      activeTab === 'friendly' ? 'friendly' : 'fide'
+                    )
                   }
                 >
                   <RefreshCw
@@ -2173,17 +2351,17 @@ export default function App() {
               </div>
             )}
 
-            {/* BANNIÈRE FILE DE SECOURS HORS-LIGNE (MODIFICATIONS NON ENVOYÉES VERS JSONBIN) */}
+            {/* BANNIÈRE FILE DE SECOURS HORS-LIGNE (MODIFICATIONS NON ENVOYÉES VERS FIREBASE) */}
             {(pendingSync.fide.pending || pendingSync.friendly.pending) && (
               <div className="p-4 bg-[#D4A853]/15 border border-[#D4A853]/50 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                 <div className="flex items-start gap-2.5 text-[#F1F4F8]">
                   <ShieldAlert className="w-4 h-4 text-[#D4A853] shrink-0 mt-0.5" />
                   <div>
                     <div className="font-bold text-[#D4A853]">
-                      Modifications enregistrées localement en attente d’envoi vers JSONBin
+                      Modifications enregistrées localement en attente d’envoi vers Firebase
                     </div>
                     <div className="text-[#CBD5E1] mt-0.5">
-                      Vos données sont sauvegardées en sécurité dans le navigateur. Renvoyez-les vers le Cloud dès que la connexion est prête.
+                      Vos données sont sauvegardées en sécurité dans le navigateur. Renvoyez-les vers Cloud Firestore dès que la connexion est prête.
                     </div>
                   </div>
                 </div>
@@ -2218,7 +2396,7 @@ export default function App() {
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer disabled:opacity-50"
                   >
                     <UploadCloud className="w-3.5 h-3.5" />
-                    <span>Réessayer l’envoi JSONBin</span>
+                    <span>Réessayer l’envoi Firebase</span>
                   </button>
                 </div>
               </div>
@@ -2241,31 +2419,65 @@ export default function App() {
               </div>
             )}
 
-            {/* Bannière si la base JSONBin #1 est vide (uniquement sur les onglets FIDE) */}
-            {!isLoading &&
+            {/* Bannière si la base Firebase Firestore est vide (propose migration JSONBin / cache local / exemple) */}
+            {initialLoadComplete &&
+              !isLoading &&
               activeTab !== 'friendly' &&
               activeTab !== 'settings' &&
               games.length === 0 &&
-              tournaments.length === 0 && (
-                <div className="bg-[#131820] border border-[#232C3A] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              tournaments.length === 0 &&
+              ratingHistory.length === 0 && (
+                <div className="bg-[#131820] border border-[#D4A853]/35 rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="space-y-1 max-w-2xl">
-                    <h2 className="font-display text-sm font-bold text-[#F1F4F8]">
-                      Base JSONBin Classée (#1) prête à l’emploi
+                    <h2 className="font-display text-sm font-bold text-[#F1F4F8] flex items-center gap-2">
+                      <Flame className="w-4 h-4 text-[#D4A853]" />
+                      Base Firebase Cloud Firestore prête ({firebaseUser.email || currentUid})
                     </h2>
                     <p className="text-xs text-[#9BA7B8]">
-                      Enregistrez vos tournois et parties dès maintenant, ou chargez des données d’exemple pour explorer l’atelier.
+                      Importez en 1 clic vos anciennes données JSONBin ou votre cache local vers Firebase, ou démarrez avec des données d’exemple.
                     </p>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {initialLocalBackupRef.current.fide &&
+                      (initialLocalBackupRef.current.fide.games.length > 0 ||
+                        initialLocalBackupRef.current.fide.tournaments.length > 0 ||
+                        initialLocalBackupRef.current.fide.ratingHistory.length > 0) && (
+                        <button
+                          type="button"
+                          disabled={isAnySyncing}
+                          onClick={handleImportLocalCacheToFirebase}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          <UploadCloud className="w-3.5 h-3.5" />
+                          <span>Importer le cache local</span>
+                        </button>
+                      )}
+                    <button
+                      type="button"
+                      disabled={isAnySyncing}
+                      onClick={() => handleMigrateFromLegacyJsonBin({ mode: 'merge' })}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                    >
+                      <UploadCloud
+                        className={`w-3.5 h-3.5 ${
+                          isMigratingLegacy ? 'animate-pulse' : ''
+                        }`}
+                      />
+                      <span>
+                        {isMigratingLegacy
+                          ? 'Migration en cours...'
+                          : 'Migrer depuis JSONBin (1 clic)'}
+                      </span>
+                    </button>
                     <IconButton
-                      variant="primary"
+                      variant="surface"
                       size="md"
                       label={
                         isSyncing
                           ? 'Chargement...'
                           : 'Charger des données d’exemple'
                       }
-                      disabled={isSyncing}
+                      disabled={isAnySyncing}
                       onClick={handleLoadSampleData}
                     >
                       <Database className="w-4 h-4" />
@@ -2811,14 +3023,14 @@ export default function App() {
             />
           )}
 
-          {/* ONGLET 6 : ESPACE INDÉPENDANT PARTIES AMICALES (BIN #2) */}
+          {/* ONGLET 6 : ESPACE INDÉPENDANT PARTIES AMICALES (FIRESTORE) */}
           {activeTab === 'friendly' && (
             <FriendlySection
               friendlyDb={friendlyDbState}
               friendlyStatus={friendlyStatus}
               profile={profile}
               isSyncingFriendly={isSyncingFriendly}
-              onRefreshFriendlyBin={() => loadFriendlyFromJsonBin()}
+              onRefreshFriendlyBin={() => refreshFromFirestore('friendly')}
               onSaveTournament={handleSaveFriendlyTournament}
               onDeleteTournament={handleDeleteFriendlyTournament}
               onSaveGame={handleSaveFriendlyGame}
@@ -2831,10 +3043,13 @@ export default function App() {
             />
           )}
 
-          {/* ONGLET 7 : PARAMÈTRES, STATUTS DES 2 JSONBIN & CACHE LOCAL */}
+          {/* ONGLET 7 : PARAMÈTRES, FIREBASE CLOUD FIRESTORE & CACHE LOCAL */}
           {activeTab === 'settings' && (
             <SettingsSection
-              session={session}
+              firebaseUserEmail={firebaseUser.email}
+              firebaseUid={firebaseUser.uid}
+              firebaseProjectId={firebaseConfig.projectId}
+              firebaseDatabaseId={firebaseConfig.firestoreDatabaseId}
               fideDb={dbState}
               friendlyDb={friendlyDbState}
               fideStatus={fideStatus}
@@ -2847,19 +3062,7 @@ export default function App() {
               onToggleReadOnlyLock={handleToggleReadOnlyLock}
               onExportBackupFile={handleExportBackupFile}
               onImportBackupFile={handleImportBackupFile}
-              onUpdateSessionConfig={(nextSession) => {
-                saveSession(nextSession);
-                setSession(nextSession);
-                setFideStatus((prev) => ({
-                  ...prev,
-                  binId: nextSession.binId,
-                }));
-                setFriendlyStatus((prev) => ({
-                  ...prev,
-                  binId: nextSession.friendlyBinId,
-                }));
-              }}
-              onSyncFideFromCloud={() => loadFromJsonBin()}
+              onSyncFideFromCloud={() => refreshFromFirestore('fide')}
               onPushFideToCloud={() =>
                 persistUpdate(dbState, {
                   allowSuspiciousDrop: true,
@@ -2867,7 +3070,7 @@ export default function App() {
                   skipAutoCreateOpponentsFromGames: true,
                 })
               }
-              onSyncFriendlyFromCloud={() => loadFriendlyFromJsonBin()}
+              onSyncFriendlyFromCloud={() => refreshFromFirestore('friendly')}
               onPushFriendlyToCloud={() =>
                 persistFriendlyUpdate(friendlyDbState, {
                   allowSuspiciousDrop: true,
@@ -2875,6 +3078,7 @@ export default function App() {
                   skipAutoCreateOpponentsFromGames: true,
                 })
               }
+              onMigrateFromLegacyJsonBin={handleMigrateFromLegacyJsonBin}
               onRestoreDeletedItem={handleRestoreDeletedItem}
               onRemoveDeletedItem={(id) =>
                 setDeletedVault(removeDeletedItemFromVault(id))
@@ -2969,11 +3173,10 @@ export default function App() {
         {/* Footer discret Obsidian (avec marge basse mobile pour ne pas être masqué par la bottom bar) */}
         <footer className="mt-10 border-t border-[#1F2733] bg-[#0F131A] px-4 sm:px-8 pt-4 pb-24 md:py-4 text-xs text-[#6C788B] flex flex-wrap items-center justify-between gap-2 sm:gap-4">
           <div className="font-mono text-[11px] truncate max-w-full">
-            FIDE Chess Ledger · Bin #1 : {session.binId} · Bin #2 :{' '}
-            {session.friendlyBinId || DEFAULT_FRIENDLY_JSONBIN_BIN_ID}
+            FIDE Chess Ledger · Cloud Firestore ({firebaseUser.email || currentUid})
           </div>
           <div className="font-mono text-[11px]">
-            Synchro :{' '}
+            Synchro temps réel :{' '}
             {dbState.updatedAt
               ? new Date(dbState.updatedAt).toLocaleString('fr-FR')
               : '—'}
@@ -3165,7 +3368,7 @@ export default function App() {
                   <div className="min-w-0">
                     <div className="font-bold truncate">Paramètres</div>
                     <div className="text-[10px] text-[#6C788B]">
-                      JSONBin & Cache
+                      Firebase & Cache
                     </div>
                   </div>
                 </div>
@@ -3175,11 +3378,9 @@ export default function App() {
                 type="button"
                 disabled={isAnySyncing}
                 onClick={() => {
-                  if (activeTab === 'friendly') {
-                    loadFriendlyFromJsonBin();
-                  } else {
-                    loadFromJsonBin();
-                  }
+                  refreshFromFirestore(
+                    activeTab === 'friendly' ? 'friendly' : 'fide'
+                  );
                   setIsMobileMoreOpen(false);
                 }}
                 className="p-3.5 rounded-2xl border bg-[#19202B] border-[#263142] text-[#CBD5E1] text-left flex items-center gap-2.5 cursor-pointer disabled:opacity-50"
@@ -3191,7 +3392,7 @@ export default function App() {
                 />
                 <div>
                   <div className="font-bold">Synchroniser</div>
-                  <div className="text-[10px] text-[#6C788B]">Base active</div>
+                  <div className="text-[10px] text-[#6C788B]">Cloud Firestore</div>
                 </div>
               </button>
 
@@ -3206,7 +3407,7 @@ export default function App() {
                 <LogOut className="w-4 h-4 text-rose-400 shrink-0" />
                 <div>
                   <div className="font-bold">Déconnexion</div>
-                  <div className="text-[10px] text-rose-400/80">Changer de Bin</div>
+                  <div className="text-[10px] text-rose-400/80">Changer de compte</div>
                 </div>
               </button>
             </div>

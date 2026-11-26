@@ -1,69 +1,52 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { User, signInWithPopup, signOut } from 'firebase/auth';
 import {
   ArrowLeft,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Clock,
   Crown,
-  KeyRound,
+  Flame,
   Lock,
   LogIn,
-  RotateCcw,
   ShieldCheck,
-  User,
 } from 'lucide-react';
+import { auth, googleProvider } from '../firebase';
 import {
-  DEFAULT_FRIENDLY_JSONBIN_BIN_ID,
-  DEFAULT_FRIENDLY_JSONBIN_MASTER_KEY,
-  DEFAULT_JSONBIN_BIN_ID,
-  DEFAULT_JSONBIN_MASTER_KEY,
-  fetchDatabaseFromJsonBin,
-  FideLedgerDatabase,
-  saveDatabaseToJsonBin,
-  SessionConfig,
-} from '../services/jsonbinService';
-import { TwoFactorAuthConfig } from '../types/fide';
+  fetchPlayerProfileFromFirestore,
+  upsertPlayerProfileInFirestore,
+} from '../services/firebaseLedgerService';
+import {
+  DEFAULT_PLAYER_PROFILE,
+  loadLocalCache,
+  setTwoFactorVerifiedForUid,
+} from '../services/ledgerStorageService';
+import { PlayerProfile, TwoFactorAuthConfig } from '../types/fide';
+import { sanitizePlayerProfilePayload } from '../utils/fideValidation';
 import { getTotpSecondsRemaining, verifyTotpCode } from '../utils/totp';
-import { IconButton } from './IconButton';
 import {
   MicrosoftAuthenticatorPanel,
   MicrosoftLogo,
 } from './MicrosoftAuthenticatorPanel';
 
 interface LoginSectionProps {
+  firebaseUser: User | null;
+  authReady: boolean;
   defaultName: string;
-  onLogin: (
-    newSession: SessionConfig,
-    preloadedDb?: FideLedgerDatabase
-  ) => Promise<void>;
+  onAuthenticated: (uid: string, profile: PlayerProfile) => Promise<void>;
 }
 
-type LoginStep = 'credentials' | 'totp_verify' | 'totp_setup';
+type LoginStep = 'google_auth' | 'totp_verify' | 'totp_setup';
 
 export const LoginSection: React.FC<LoginSectionProps> = ({
+  firebaseUser,
+  authReady,
   defaultName,
-  onLogin,
+  onAuthenticated,
 }) => {
-  const [playerName, setPlayerName] = useState(
-    defaultName || 'Mon Profil Échecs'
-  );
-  const [binId, setBinId] = useState(DEFAULT_JSONBIN_BIN_ID);
-  const [masterKey, setMasterKey] = useState(DEFAULT_JSONBIN_MASTER_KEY);
-  const [friendlyBinId, setFriendlyBinId] = useState(
-    DEFAULT_FRIENDLY_JSONBIN_BIN_ID
-  );
-  const [friendlyMasterKey, setFriendlyMasterKey] = useState(
-    DEFAULT_FRIENDLY_JSONBIN_MASTER_KEY
-  );
-  const [showAdvanced, setShowAdvanced] = useState(false);
-
-  const [step, setStep] = useState<LoginStep>('credentials');
-  const [pendingSession, setPendingSession] = useState<SessionConfig | null>(
+  const [step, setStep] = useState<LoginStep>('google_auth');
+  const [resolvedProfile, setResolvedProfile] = useState<PlayerProfile | null>(
     null
   );
-  const [loadedDb, setLoadedDb] = useState<FideLedgerDatabase | null>(null);
-
   const [otpCode, setOtpCode] = useState('');
   const [totpRemaining, setTotpRemaining] = useState(() =>
     getTotpSecondsRemaining()
@@ -80,63 +63,131 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
     return () => clearInterval(timer);
   }, [step]);
 
-  const buildSessionPayload = (twoFactorVerified: boolean): SessionConfig => ({
-    isAuthenticated: true,
-    twoFactorVerified,
-    playerName: playerName.trim() || 'Mon Profil Échecs',
-    binId: binId.trim(),
-    masterKey: masterKey.trim(),
-    friendlyBinId: friendlyBinId.trim() || DEFAULT_FRIENDLY_JSONBIN_BIN_ID,
-    friendlyMasterKey:
-      friendlyMasterKey.trim() ||
-      masterKey.trim() ||
-      DEFAULT_FRIENDLY_JSONBIN_MASTER_KEY,
-  });
+  const inspectUserProfileFor2FA = useCallback(
+    async (user: User) => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const remoteProfile = await fetchPlayerProfileFromFirestore(user.uid);
+        const localCached = loadLocalCache();
 
-  const handleCredentialsSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!binId.trim() || !masterKey.trim()) {
-      setError('Veuillez renseigner l’ID du Bin et la Clé Principale JSONBin.');
-      return;
+        if (remoteProfile) {
+          setResolvedProfile(remoteProfile);
+          if (
+            remoteProfile.twoFactorAuth?.enabled &&
+            remoteProfile.twoFactorAuth?.secret
+          ) {
+            setStep('totp_verify');
+          } else if (
+            localCached?.profile.twoFactorAuth?.enabled &&
+            localCached?.profile.twoFactorAuth?.secret
+          ) {
+            setResolvedProfile({
+              ...remoteProfile,
+              twoFactorAuth: localCached.profile.twoFactorAuth,
+            });
+            setStep('totp_verify');
+          } else {
+            setStep('totp_setup');
+          }
+          return;
+        }
+
+        // Premier passage dans Firebase pour ce compte Google :
+        // on reprend éventuellement les infos du cache local (dont l'A2F existante si présente)
+        const baseProfile: PlayerProfile = sanitizePlayerProfilePayload(
+          user.uid,
+          {
+            ...(localCached?.profile || DEFAULT_PLAYER_PROFILE),
+            displayName:
+              (localCached?.profile.displayName &&
+              localCached.profile.displayName !== 'Mon Profil Échecs'
+                ? localCached.profile.displayName
+                : user.displayName || defaultName || 'Mon Profil Échecs'),
+          }
+        );
+
+        setResolvedProfile(baseProfile);
+        if (
+          baseProfile.twoFactorAuth?.enabled &&
+          baseProfile.twoFactorAuth?.secret
+        ) {
+          setStep('totp_verify');
+        } else {
+          setStep('totp_setup');
+        }
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'Erreur lors de la lecture du profil Firebase.';
+        try {
+          const parsed = JSON.parse(msg);
+          setError(parsed.error || msg);
+        } catch {
+          setError(msg);
+        }
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [defaultName]
+  );
+
+  useEffect(() => {
+    if (!authReady) return;
+    if (firebaseUser) {
+      inspectUserProfileFor2FA(firebaseUser);
+    } else {
+      setStep('google_auth');
+      setResolvedProfile(null);
+      setOtpCode('');
     }
+  }, [authReady, firebaseUser, inspectUserProfileFor2FA]);
+
+  const handleGoogleSignIn = async () => {
     setError(null);
     setIsLoading(true);
     try {
-      const remoteData = await fetchDatabaseFromJsonBin(
-        binId.trim(),
-        masterKey.trim()
-      );
-      const draftSession = buildSessionPayload(false);
-      setPendingSession(draftSession);
-      setLoadedDb(remoteData);
-      setOtpCode('');
-
-      if (
-        remoteData.profile.twoFactorAuth?.enabled &&
-        remoteData.profile.twoFactorAuth?.secret
-      ) {
-        setStep('totp_verify');
-      } else {
-        setStep('totp_setup');
-      }
+      await signInWithPopup(auth, googleProvider);
+      // onAuthStateChanged mettra à jour `firebaseUser` et déclenchera `inspectUserProfileFor2FA`
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Erreur lors de la lecture du JSONBin pour vérifier votre A2F.'
-      );
+      const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/popup-closed-by-user') {
+        setError('Fenêtre de connexion Google fermée avant la fin.');
+      } else if (code === 'auth/popup-blocked') {
+        setError(
+          'Votre navigateur a bloqué la fenêtre Google. Autorisez les pop-ups pour ce site puis réessayez.'
+        );
+      } else {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Impossible de vous connecter avec Google.'
+        );
+      }
     } finally {
       setIsLoading(false);
     }
   };
 
+  const handleSwitchGoogleAccount = async () => {
+    setError(null);
+    setOtpCode('');
+    await signOut(auth);
+    setStep('google_auth');
+    setResolvedProfile(null);
+  };
+
   const handleVerifyTotpLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!pendingSession || !loadedDb?.profile.twoFactorAuth?.secret) return;
+    if (!firebaseUser || !resolvedProfile?.twoFactorAuth?.secret) return;
 
     const clean = otpCode.replace(/\D/g, '');
     if (clean.length !== 6) {
-      setError('Veuillez saisir les 6 chiffres affichés dans Microsoft Authenticator.');
+      setError(
+        'Veuillez saisir les 6 chiffres affichés dans Microsoft Authenticator.'
+      );
       return;
     }
 
@@ -144,7 +195,7 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
     setIsLoading(true);
     try {
       const valid = await verifyTotpCode(
-        loadedDb.profile.twoFactorAuth.secret,
+        resolvedProfile.twoFactorAuth.secret,
         clean
       );
       if (!valid) {
@@ -154,14 +205,10 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
         return;
       }
 
-      await onLogin(
-        {
-          ...pendingSession,
-          isAuthenticated: true,
-          twoFactorVerified: true,
-        },
-        loadedDb
-      );
+      // S'assurer que le profil (avec A2F) existe bien dans Firestore
+      await upsertPlayerProfileInFirestore(firebaseUser.uid, resolvedProfile);
+      setTwoFactorVerifiedForUid(firebaseUser.uid);
+      await onAuthenticated(firebaseUser.uid, resolvedProfile);
     } catch (err) {
       setError(
         err instanceof Error
@@ -176,30 +223,33 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
   const handleCompleteInitial2faSetup = async (
     next2fa: TwoFactorAuthConfig | undefined
   ) => {
-    if (!pendingSession || !loadedDb || !next2fa?.enabled || !next2fa.secret) {
+    if (!firebaseUser || !resolvedProfile || !next2fa?.enabled || !next2fa.secret) {
       return;
     }
-    const updatedDb: FideLedgerDatabase = {
-      ...loadedDb,
-      profile: {
-        ...loadedDb.profile,
-        twoFactorAuth: next2fa,
-      },
+    const updatedProfile: PlayerProfile = {
+      ...resolvedProfile,
+      uid: firebaseUser.uid,
+      twoFactorAuth: next2fa,
     };
-    const saved = await saveDatabaseToJsonBin(
-      updatedDb,
-      pendingSession.binId,
-      pendingSession.masterKey
-    );
-    await onLogin(
-      {
-        ...pendingSession,
-        isAuthenticated: true,
-        twoFactorVerified: true,
-      },
-      saved
-    );
+    await upsertPlayerProfileInFirestore(firebaseUser.uid, updatedProfile);
+    setTwoFactorVerifiedForUid(firebaseUser.uid);
+    await onAuthenticated(firebaseUser.uid, updatedProfile);
   };
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-[#0B0E12] flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-[#131820] border border-[#232C3A] rounded-2xl p-8 text-center space-y-4">
+          <div className="w-12 h-12 rounded-xl bg-[#19202B] border border-[#D4A853]/40 text-[#D4A853] flex items-center justify-center mx-auto animate-pulse">
+            <Crown className="w-6 h-6" />
+          </div>
+          <div className="text-sm font-semibold text-[#F1F4F8]">
+            Initialisation de Firebase Auth & Cloud Firestore...
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#0B0E12] flex items-center justify-center p-4">
@@ -212,190 +262,66 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
             FIDE Chess Ledger
           </h1>
           <p className="text-xs text-[#9BA7B8] leading-relaxed">
-            {step === 'credentials'
-              ? 'Connexion sécurisée avec double authentification Microsoft Authenticator.'
+            {step === 'google_auth'
+              ? 'Synchronisation temps réel Firebase Firestore protégée par compte Google + Microsoft Authenticator.'
               : step === 'totp_verify'
-              ? 'Vérification A2F obligatoire pour accéder à vos données.'
-              : 'Configurez Microsoft Authenticator pour sécuriser vos connexions.'}
+              ? 'Vérification A2F obligatoire pour déverrouiller vos données Firebase.'
+              : 'Configurez Microsoft Authenticator pour finaliser votre accès Firebase.'}
           </p>
         </div>
 
         {error && (
-          <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs font-medium text-rose-300">
+          <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs font-medium text-rose-300 break-words">
             {error}
           </div>
         )}
 
-        {/* ÉTAPE 1 : IDENTIFIANTS */}
-        {step === 'credentials' && (
-          <>
+        {/* ÉTAPE 1 : CONNEXION GOOGLE FIREBASE */}
+        {step === 'google_auth' && (
+          <div className="space-y-4">
             <div className="p-3.5 bg-[#19202B] border border-emerald-500/25 rounded-xl flex items-start gap-2.5 text-xs text-[#CBD5E1]">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <Flame className="w-4 h-4 text-[#D4A853] shrink-0 mt-0.5" />
               <div className="space-y-1">
                 <div className="font-semibold text-emerald-300 flex items-center gap-1.5">
-                  <span>Connexion protégée par A2F</span>
+                  <span>Cloud Firestore Temps Réel</span>
                   <MicrosoftLogo className="w-3.5 h-3.5" />
                 </div>
-                <div className="text-[#9BA7B8] font-mono text-[11px]">
-                  FIDE : {binId.slice(0, 10)}... · Amical :{' '}
-                  {friendlyBinId.slice(0, 10)}...
-                </div>
+                <p className="text-[#9BA7B8] text-[11px] leading-relaxed">
+                  Toutes vos parties classées, tournois, statistiques mensuelles,
+                  adversaires et parties amicales sont synchronisés instantanément
+                  et isolés sur votre compte.
+                </p>
               </div>
             </div>
 
-            <form onSubmit={handleCredentialsSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-[#CBD5E1] mb-1.5">
-                  Nom ou Pseudo de joueur
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-[#6C788B] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    required
-                    value={playerName}
-                    onChange={(e) => setPlayerName(e.target.value)}
-                    placeholder="Ex: Roméo"
-                    className="w-full pl-10 pr-3 py-2.5 text-sm bg-[#19202B] border border-[#2B3647] rounded-xl font-medium text-[#F1F4F8] placeholder:text-[#6C788B] focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
-              </div>
+            <div className="p-3.5 bg-[#19202B] border border-[#263142] rounded-xl flex items-center gap-2.5 text-xs text-[#9BA7B8]">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>
+                Double verrouillage : <strong className="text-[#F1F4F8]">Google</strong> +{' '}
+                <strong className="text-[#F1F4F8]">Microsoft Authenticator (A2F)</strong>
+              </span>
+            </div>
 
-              <div className="pt-1">
-                <div className="flex items-center justify-between px-3 py-2 bg-[#19202B] border border-[#232C3A] rounded-xl">
-                  <span className="flex items-center gap-2 text-xs font-medium text-[#9BA7B8]">
-                    <ShieldCheck className="w-4 h-4 text-[#D4A853]" />
-                    <span>Identifiants JSONBin</span>
-                  </span>
-                  <IconButton
-                    label={
-                      showAdvanced
-                        ? 'Masquer les identifiants'
-                        : 'Configurer les identifiants'
-                    }
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowAdvanced(!showAdvanced)}
-                  >
-                    {showAdvanced ? (
-                      <ChevronUp className="w-4 h-4" />
-                    ) : (
-                      <ChevronDown className="w-4 h-4" />
-                    )}
-                  </IconButton>
-                </div>
-
-                {showAdvanced && (
-                  <div className="mt-3 p-4 bg-[#19202B] border border-[#232C3A] rounded-xl space-y-4 text-xs">
-                    <div className="space-y-2 pb-3 border-b border-[#232C3A]">
-                      <div className="font-semibold text-emerald-300">
-                        1. Base Classée FIDE
-                      </div>
-                      <div>
-                        <label className="block font-medium text-[#9BA7B8] mb-1">
-                          ID du Bin Classé
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          value={binId}
-                          onChange={(e) => setBinId(e.target.value)}
-                          className="w-full px-3 py-2 bg-[#131820] border border-[#2B3647] rounded-lg font-mono text-xs text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-medium text-[#9BA7B8] mb-1">
-                          Clé Principale (X-Master-Key)
-                        </label>
-                        <div className="relative">
-                          <KeyRound className="w-3.5 h-3.5 text-[#6C788B] absolute left-3 top-1/2 -translate-y-1/2" />
-                          <input
-                            type="password"
-                            required
-                            value={masterKey}
-                            onChange={(e) => setMasterKey(e.target.value)}
-                            className="w-full pl-8 pr-3 py-2 bg-[#131820] border border-[#2B3647] rounded-lg font-mono text-xs text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <div className="font-semibold text-[#D4A853]">
-                        2. Base Parties Amicales
-                      </div>
-                      <div>
-                        <label className="block font-medium text-[#9BA7B8] mb-1">
-                          ID du Bin Amical
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          value={friendlyBinId}
-                          onChange={(e) => setFriendlyBinId(e.target.value)}
-                          className="w-full px-3 py-2 bg-[#131820] border border-[#2B3647] rounded-lg font-mono text-xs text-[#F1F4F8] focus:outline-none focus:border-[#D4A853]"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-medium text-[#9BA7B8] mb-1">
-                          Clé Principale Bin Amical
-                        </label>
-                        <div className="relative">
-                          <KeyRound className="w-3.5 h-3.5 text-[#6C788B] absolute left-3 top-1/2 -translate-y-1/2" />
-                          <input
-                            type="password"
-                            required
-                            value={friendlyMasterKey}
-                            onChange={(e) => setFriendlyMasterKey(e.target.value)}
-                            className="w-full pl-8 pr-3 py-2 bg-[#131820] border border-[#2B3647] rounded-lg font-mono text-xs text-[#F1F4F8] focus:outline-none focus:border-[#D4A853]"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex justify-end">
-                      <IconButton
-                        label="Restaurer les identifiants par défaut"
-                        variant="surface"
-                        size="sm"
-                        onClick={() => {
-                          setBinId(DEFAULT_JSONBIN_BIN_ID);
-                          setMasterKey(DEFAULT_JSONBIN_MASTER_KEY);
-                          setFriendlyBinId(DEFAULT_FRIENDLY_JSONBIN_BIN_ID);
-                          setFriendlyMasterKey(
-                            DEFAULT_FRIENDLY_JSONBIN_MASTER_KEY
-                          );
-                        }}
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                      </IconButton>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="pt-2">
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
-                >
-                  <LogIn
-                    className={`w-4 h-4 ${isLoading ? 'animate-pulse' : ''}`}
-                  />
-                  <span>
-                    {isLoading
-                      ? 'Vérification du compte...'
-                      : 'Continuer vers l’A2F'}
-                  </span>
-                </button>
-              </div>
-            </form>
-          </>
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={handleGoogleSignIn}
+              className="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <LogIn
+                className={`w-4 h-4 ${isLoading ? 'animate-pulse' : ''}`}
+              />
+              <span>
+                {isLoading
+                  ? 'Connexion Google en cours...'
+                  : 'Se connecter avec Google'}
+              </span>
+            </button>
+          </div>
         )}
 
         {/* ÉTAPE 2A : VÉRIFICATION CODE MICROSOFT AUTHENTICATOR */}
-        {step === 'totp_verify' && loadedDb && (
+        {step === 'totp_verify' && firebaseUser && resolvedProfile && (
           <form onSubmit={handleVerifyTotpLogin} className="space-y-4">
             <div className="p-4 rounded-xl bg-[#19202B] border border-[#263142] space-y-3">
               <div className="flex items-center justify-between gap-2">
@@ -409,12 +335,20 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
                 </span>
               </div>
 
-              <div className="text-[11px] text-[#9BA7B8]">
-                Compte :{' '}
-                <strong className="text-[#F1F4F8]">
-                  {loadedDb.profile.twoFactorAuth?.accountLabel ||
-                    loadedDb.profile.displayName}
-                </strong>
+              <div className="text-[11px] text-[#9BA7B8] space-y-0.5">
+                <div>
+                  Compte Google :{' '}
+                  <strong className="text-[#F1F4F8] font-mono">
+                    {firebaseUser.email || firebaseUser.uid}
+                  </strong>
+                </div>
+                <div>
+                  Profil A2F :{' '}
+                  <strong className="text-emerald-400">
+                    {resolvedProfile.twoFactorAuth?.accountLabel ||
+                      resolvedProfile.displayName}
+                  </strong>
+                </div>
               </div>
 
               <div>
@@ -440,15 +374,11 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  setStep('credentials');
-                  setError(null);
-                  setOtpCode('');
-                }}
+                onClick={handleSwitchGoogleAccount}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#19202B] hover:bg-[#232C3A] border border-[#2B3647] text-xs font-semibold text-[#CBD5E1] cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Retour</span>
+                <span>Changer de compte</span>
               </button>
 
               <button
@@ -462,7 +392,7 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
                   <Lock className="w-4 h-4" />
                 )}
                 <span>
-                  {isLoading ? 'Vérification...' : 'Valider & Se connecter'}
+                  {isLoading ? 'Vérification...' : 'Valider & Ouvrir Firebase'}
                 </span>
               </button>
             </div>
@@ -470,32 +400,37 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
         )}
 
         {/* ÉTAPE 2B : CONFIGURATION A2F OBLIGATOIRE LORS DE LA PREMIÈRE CONNEXION */}
-        {step === 'totp_setup' && loadedDb && (
+        {step === 'totp_setup' && firebaseUser && resolvedProfile && (
           <div className="space-y-4">
             <div className="p-3 rounded-xl bg-[#D4A853]/10 border border-[#D4A853]/30 text-xs text-[#F3D79B]">
-              L’authentification A2F n’est pas encore active sur ce profil.
-              Scannez ce QR Code avec <strong>Microsoft Authenticator</strong>{' '}
-              pour activer la protection et ouvrir votre session.
+              Connecté en tant que{' '}
+              <strong className="font-mono">
+                {firebaseUser.email || firebaseUser.uid}
+              </strong>
+              . Scannez ce QR Code avec{' '}
+              <strong>Microsoft Authenticator</strong> pour activer la
+              protection A2F sur votre base Firebase.
             </div>
 
             <MicrosoftAuthenticatorPanel
               compact
-              twoFactorAuth={loadedDb.profile.twoFactorAuth}
-              accountName={loadedDb.profile.displayName || playerName}
+              twoFactorAuth={resolvedProfile.twoFactorAuth}
+              accountName={
+                resolvedProfile.displayName ||
+                firebaseUser.displayName ||
+                defaultName
+              }
               onUpdateTwoFactorAuth={handleCompleteInitial2faSetup}
             />
 
             <div className="flex justify-start">
               <button
                 type="button"
-                onClick={() => {
-                  setStep('credentials');
-                  setError(null);
-                }}
+                onClick={handleSwitchGoogleAccount}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#19202B] hover:bg-[#232C3A] border border-[#2B3647] text-xs font-semibold text-[#CBD5E1] cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Retour</span>
+                <span>Changer de compte Google</span>
               </button>
             </div>
           </div>

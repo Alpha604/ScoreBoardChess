@@ -2,7 +2,7 @@ import {
   FideLedgerDatabase,
   FriendlyLedgerDatabase,
   syncOpponentsWithGames,
-} from '../services/jsonbinService';
+} from '../services/ledgerStorageService';
 import { OpponentPlayer } from '../types/fide';
 import {
   FREE_GAME_TOURNAMENT_ID,
@@ -13,8 +13,9 @@ import {
   sanitizeTournamentPayload,
 } from './fideValidation';
 
-export function buildSampleFideLedgerDatabase(): FideLedgerDatabase {
-  const uid = 'default_player';
+export function buildSampleFideLedgerDatabase(
+  uid = 'default_player'
+): FideLedgerDatabase {
 
   const profile = sanitizePlayerProfilePayload(uid, {
     displayName: 'Roméo Lefèvre',
@@ -538,8 +539,9 @@ export function buildSampleFideLedgerDatabase(): FideLedgerDatabase {
   };
 }
 
-export function buildSampleFriendlyLedgerDatabase(): FriendlyLedgerDatabase {
-  const uid = 'default_player';
+export function buildSampleFriendlyLedgerDatabase(
+  uid = 'default_player'
+): FriendlyLedgerDatabase {
 
   const friendlyOpponents: OpponentPlayer[] = [
     {

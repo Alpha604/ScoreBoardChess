@@ -16,9 +16,9 @@ import {
   Zap,
 } from 'lucide-react';
 import {
-  BinSyncStatus,
   FriendlyLedgerDatabase,
-} from '../services/jsonbinService';
+  LedgerSyncStatus,
+} from '../services/ledgerStorageService';
 import {
   FideGame,
   OpponentPlayer,
@@ -46,7 +46,7 @@ type FriendlySubTab = 'overview' | 'games' | 'tournaments' | 'players';
 
 interface FriendlySectionProps {
   friendlyDb: FriendlyLedgerDatabase;
-  friendlyStatus: BinSyncStatus;
+  friendlyStatus: LedgerSyncStatus;
   profile: PlayerProfile;
   isSyncingFriendly: boolean;
   onRefreshFriendlyBin: () => Promise<void>;
@@ -265,7 +265,7 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="text-[11px] font-mono uppercase tracking-wider text-[#D4A853]">
-              Base isolée · JSONBin #2 ({friendlyStatus.binId}) · Sans impact Elo
+              Base isolée · Firebase Firestore ({friendlyStatus.targetLabel}) · Sans impact Elo
             </div>
             <h1 className="font-display text-2xl font-bold tracking-tight text-[#F1F4F8]">
               Parties Amicales & Entraînement
@@ -306,8 +306,8 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
             <IconButton
               label={
                 isSyncingFriendly
-                  ? 'Synchronisation en cours...'
-                  : 'Actualiser Bin #2'
+                  ? 'Synchronisation Firestore en cours...'
+                  : 'Actualiser Firestore Amical'
               }
               variant="surface"
               size="md"
@@ -574,15 +574,15 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
           <div className="space-y-1 max-w-2xl">
             <h2 className="text-sm font-bold text-[#F1F4F8] flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              Base JSONBin Amicale ({friendlyStatus.binId}) prête
+              Espace Firestore Amical ({friendlyStatus.targetLabel}) prêt
             </h2>
             <p className="text-xs text-[#9BA7B8]">
-              Initialisez un Bin vide ou chargez un jeu d’exemple pour démarrer immédiatement.
+              Initialisez une base vide ou chargez un jeu d’exemple pour démarrer immédiatement.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <IconButton
-              label="Initialiser le Bin vide"
+              label="Initialiser la base amicale vide"
               variant="surface"
               size="md"
               disabled={isSyncingFriendly}

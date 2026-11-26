@@ -4,6 +4,8 @@ import {
   ArchiveRestore,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Coffee,
   Database,
@@ -11,6 +13,7 @@ import {
   Eye,
   EyeOff,
   FileUp,
+  Flame,
   HardDrive,
   KeyRound,
   Lock,
@@ -28,20 +31,19 @@ import {
   X,
 } from 'lucide-react';
 import {
-  BinSyncStatus,
-  DEFAULT_FRIENDLY_JSONBIN_BIN_ID,
-  DEFAULT_FRIENDLY_JSONBIN_MASTER_KEY,
-  DEFAULT_JSONBIN_BIN_ID,
-  DEFAULT_JSONBIN_MASTER_KEY,
   DeletedVaultItem,
   FideLedgerDatabase,
   FriendlyLedgerDatabase,
+  LedgerSyncStatus,
+  LEGACY_JSONBIN_FIDE_BIN_ID,
+  LEGACY_JSONBIN_FIDE_MASTER_KEY,
+  LEGACY_JSONBIN_FRIENDLY_BIN_ID,
+  LEGACY_JSONBIN_FRIENDLY_MASTER_KEY,
   LocalSnapshotItem,
   parseAndValidateBackupJson,
   ParsedBackupFile,
   PendingSyncState,
-  SessionConfig,
-} from '../services/jsonbinService';
+} from '../services/ledgerStorageService';
 import {
   FideGame,
   OpponentPlayer,
@@ -58,11 +60,14 @@ import { MicrosoftAuthenticatorPanel } from './MicrosoftAuthenticatorPanel';
 import { TwoFactorChallengeModal } from './TwoFactorChallengeModal';
 
 interface SettingsSectionProps {
-  session: SessionConfig;
+  firebaseUserEmail: string | null;
+  firebaseUid: string;
+  firebaseProjectId: string;
+  firebaseDatabaseId: string;
   fideDb: FideLedgerDatabase;
   friendlyDb: FriendlyLedgerDatabase;
-  fideStatus: BinSyncStatus;
-  friendlyStatus: BinSyncStatus;
+  fideStatus: LedgerSyncStatus;
+  friendlyStatus: LedgerSyncStatus;
   pendingSync: PendingSyncState;
   lastBackupAt: string | null;
   isReadOnlyLock: boolean;
@@ -74,11 +79,17 @@ interface SettingsSectionProps {
     parsed: ParsedBackupFile,
     mode: 'merge' | 'replace'
   ) => Promise<void>;
-  onUpdateSessionConfig: (nextSession: SessionConfig) => void;
   onSyncFideFromCloud: () => Promise<void>;
   onPushFideToCloud: () => Promise<void>;
   onSyncFriendlyFromCloud: () => Promise<void>;
   onPushFriendlyToCloud: () => Promise<void>;
+  onMigrateFromLegacyJsonBin: (params: {
+    fideBinId: string;
+    fideMasterKey: string;
+    friendlyBinId: string;
+    friendlyMasterKey: string;
+    mode: 'merge' | 'replace';
+  }) => Promise<string>;
   onRestoreDeletedItem: (item: DeletedVaultItem) => Promise<void>;
   onRemoveDeletedItem: (id: string) => void;
   onClearDeletedVault: () => void;
@@ -98,7 +109,10 @@ interface SettingsSectionProps {
 }
 
 export const SettingsSection: React.FC<SettingsSectionProps> = ({
-  session,
+  firebaseUserEmail,
+  firebaseUid,
+  firebaseProjectId,
+  firebaseDatabaseId,
   fideDb,
   friendlyDb,
   fideStatus,
@@ -111,11 +125,11 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
   onToggleReadOnlyLock,
   onExportBackupFile,
   onImportBackupFile,
-  onUpdateSessionConfig,
   onSyncFideFromCloud,
   onPushFideToCloud,
   onSyncFriendlyFromCloud,
   onPushFriendlyToCloud,
+  onMigrateFromLegacyJsonBin,
   onRestoreDeletedItem,
   onRemoveDeletedItem,
   onClearDeletedVault,
@@ -127,15 +141,23 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
   onUpdateTwoFactorAuth,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [binIdInput, setBinIdInput] = useState(session.binId);
-  const [masterKeyInput, setMasterKeyInput] = useState(session.masterKey);
-  const [friendlyBinIdInput, setFriendlyBinIdInput] = useState(
-    session.friendlyBinId || DEFAULT_FRIENDLY_JSONBIN_BIN_ID
+
+  // Assistant optionnel de migration depuis l'ancien JSONBin
+  const [showLegacyMigration, setShowLegacyMigration] = useState(false);
+  const [legacyFideBinId, setLegacyFideBinId] = useState(
+    LEGACY_JSONBIN_FIDE_BIN_ID
   );
-  const [friendlyMasterKeyInput, setFriendlyMasterKeyInput] = useState(
-    session.friendlyMasterKey || DEFAULT_FRIENDLY_JSONBIN_MASTER_KEY
+  const [legacyFideKey, setLegacyFideKey] = useState(
+    LEGACY_JSONBIN_FIDE_MASTER_KEY
   );
-  const [configSavedBanner, setConfigSavedBanner] = useState(false);
+  const [legacyFriendlyBinId, setLegacyFriendlyBinId] = useState(
+    LEGACY_JSONBIN_FRIENDLY_BIN_ID
+  );
+  const [legacyFriendlyKey, setLegacyFriendlyKey] = useState(
+    LEGACY_JSONBIN_FRIENDLY_MASTER_KEY
+  );
+  const [isMigratingLegacy, setIsMigratingLegacy] = useState(false);
+  const [migrationError, setMigrationError] = useState<string | null>(null);
 
   const [selectedSnapshotId, setSelectedSnapshotId] = useState<string>('');
   const [inspectorLedger, setInspectorLedger] = useState<'fide' | 'friendly'>(
@@ -205,7 +227,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
     if (inspectorLedger === 'fide') {
       return {
         ledger: 'fide' as const,
-        label: 'Cache Local Actuel — Base Classée FIDE (#1)',
+        label: 'Cache Local Actuel — Base Classée FIDE',
         tournaments: fideDb.tournaments || [],
         games: fideDb.games || [],
         opponents: fideDb.opponents || [],
@@ -213,45 +235,12 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
     }
     return {
       ledger: 'friendly' as const,
-      label: 'Cache Local Actuel — Base Parties Amicales (#2)',
+      label: 'Cache Local Actuel — Base Parties Amicales',
       tournaments: friendlyDb.tournaments || [],
       games: friendlyDb.games || [],
       opponents: friendlyDb.opponents || [],
     };
   }, [selectedSnapshot, inspectorLedger, fideDb, friendlyDb]);
-
-  const handleSaveConfig = (e: React.FormEvent) => {
-    e.preventDefault();
-    const nextSession: SessionConfig = {
-      ...session,
-      binId: binIdInput.trim() || DEFAULT_JSONBIN_BIN_ID,
-      masterKey: masterKeyInput.trim() || DEFAULT_JSONBIN_MASTER_KEY,
-      friendlyBinId:
-        friendlyBinIdInput.trim() || DEFAULT_FRIENDLY_JSONBIN_BIN_ID,
-      friendlyMasterKey:
-        friendlyMasterKeyInput.trim() || DEFAULT_FRIENDLY_JSONBIN_MASTER_KEY,
-    };
-
-    setPending2faAction({
-      variant: 'primary',
-      badgeLabel: 'Modification sensible · Identifiants JSONBin',
-      title: 'Modifier la configuration des JSONBin ?',
-      subtitle:
-        'Changer d’ID de Bin ou de Master Key redirigera vos lectures et sauvegardes Cloud. Validez par Microsoft Authenticator.',
-      itemLabel: `Bin FIDE : ${nextSession.binId}`,
-      details: [
-        { label: 'Bin #1 (FIDE)', value: nextSession.binId },
-        { label: 'Bin #2 (Amical)', value: nextSession.friendlyBinId },
-      ],
-      confirmButtonLabel: 'Enregistrer avec A2F',
-      successMessage: 'Configuration des 2 JSONBin mise à jour.',
-      run: () => {
-        onUpdateSessionConfig(nextSession);
-        setConfigSavedBanner(true);
-        setTimeout(() => setConfigSavedBanner(false), 3500);
-      },
-    });
-  };
 
   const handleSelectBackupFile = async (
     e: React.ChangeEvent<HTMLInputElement>
@@ -276,10 +265,33 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
 
   const showNotice = (msg: string) => {
     setRestoringNotice(msg);
-    setTimeout(() => setRestoringNotice(null), 4000);
+    setTimeout(() => setRestoringNotice(null), 5000);
   };
 
-  const renderStatusBadge = (status: BinSyncStatus) => {
+  const handleRunLegacyMigration = async (mode: 'merge' | 'replace') => {
+    setMigrationError(null);
+    setIsMigratingLegacy(true);
+    try {
+      const summary = await onMigrateFromLegacyJsonBin({
+        fideBinId: legacyFideBinId.trim(),
+        fideMasterKey: legacyFideKey.trim(),
+        friendlyBinId: legacyFriendlyBinId.trim(),
+        friendlyMasterKey: legacyFriendlyKey.trim(),
+        mode,
+      });
+      showNotice(summary);
+    } catch (err) {
+      setMigrationError(
+        err instanceof Error
+          ? err.message
+          : 'Erreur lors de la migration depuis l’ancien JSONBin.'
+      );
+    } finally {
+      setIsMigratingLegacy(false);
+    }
+  };
+
+  const renderStatusBadge = (status: LedgerSyncStatus) => {
     if (status.state === 'syncing') {
       return (
         <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold text-[#D4A853]">
@@ -292,7 +304,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
       return (
         <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold text-rose-400">
           <AlertTriangle className="w-3.5 h-3.5" />
-          Erreur API
+          Erreur Firestore
         </span>
       );
     }
@@ -300,7 +312,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
       return (
         <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold text-emerald-400">
           <CheckCircle2 className="w-3.5 h-3.5" />
-          Synchronisé
+          Temps réel actif
         </span>
       );
     }
@@ -318,16 +330,16 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#232C3A] pb-4">
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-[#F1F4F8]">
-            Paramètres, JSONBin & Cache Local
+            Paramètres, Firebase Firestore & Sécurité
           </h1>
           <p className="text-xs text-[#9BA7B8] mt-1">
-            Gérez vos 2 bases JSONBin sans polling automatique, la corbeille locale et les points de restauration.
+            Synchronisation temps réel Cloud Firestore multi-appareils, coffre-fort anti-perte et import/export .JSON.
           </p>
         </div>
 
         <div className="inline-flex items-center gap-2 text-xs font-mono text-emerald-400 shrink-0">
-          <ShieldCheck className="w-4 h-4" />
-          <span>0 requête auto</span>
+          <Flame className="w-4 h-4 text-[#D4A853]" />
+          <span>{firebaseUserEmail || firebaseUid}</span>
         </div>
       </div>
 
@@ -440,7 +452,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
 
           <div className="p-3.5 rounded-xl bg-[#19202B] border border-[#232C3A]">
             <div className="text-[11px] text-[#6C788B] font-semibold">
-              File d’attente Cloud JSONBin
+              Synchronisation Firebase
             </div>
             <div
               className={`font-mono font-bold mt-1 ${
@@ -451,7 +463,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
             >
               {pendingSync.fide.pending || pendingSync.friendly.pending
                 ? 'Envois en attente (cache sûr)'
-                : 'Tout est synchronisé'}
+                : 'Temps réel synchronisé'}
             </div>
           </div>
 
@@ -529,13 +541,13 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                   await onImportBackupFile(target, 'merge');
                   setParsedImport(null);
                   showNotice(
-                    'Fusion sans perte terminée : les nouveaux éléments ont été ajoutés en conservant toutes vos données actuelles.'
+                    'Fusion sans perte terminée vers Firebase : les nouveaux éléments ont été ajoutés.'
                   );
                 }}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
               >
                 <Check className="w-3.5 h-3.5" />
-                <span>Fusionner sans rien supprimer</span>
+                <span>Fusionner dans Firebase sans rien supprimer</span>
               </button>
 
               <button
@@ -545,7 +557,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                   setPending2faAction({
                     variant: 'danger',
                     badgeLabel: 'Restauration intégrale · Import JSON',
-                    title: 'Remplacer la base actuelle par ce fichier .JSON ?',
+                    title: 'Remplacer la base Firebase actuelle par ce fichier .JSON ?',
                     subtitle:
                       'Un point de sauvegarde automatique sera créé juste avant le remplacement. Cette opération remplace la base ciblée après code A2F.',
                     itemLabel: target.fileName,
@@ -556,15 +568,15 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                           target.parsed.kind === 'combined'
                             ? 'Complet (FIDE + Amical)'
                             : target.parsed.kind === 'fide'
-                            ? 'Base Classée FIDE (#1)'
-                            : 'Base Parties Amicales (#2)',
+                            ? 'Base Classée FIDE'
+                            : 'Base Parties Amicales',
                       },
                     ],
                     requireCheckbox: true,
                     checkboxLabel:
-                      'Je confirme vouloir remplacer les données actuelles par ce fichier de sauvegarde.',
+                      'Je confirme vouloir remplacer les données Firebase actuelles par ce fichier de sauvegarde.',
                     confirmButtonLabel: 'Remplacer avec A2F',
-                    successMessage: `Sauvegarde "${target.fileName}" restaurée avec succès.`,
+                    successMessage: `Sauvegarde "${target.fileName}" restaurée dans Firebase.`,
                     run: async () => {
                       await onImportBackupFile(target.parsed, 'replace');
                       setParsedImport(null);
@@ -588,30 +600,33 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
         onUpdateTwoFactorAuth={onUpdateTwoFactorAuth}
       />
 
-      {/* SECTION 1 : STATUT DES 2 JSONBIN */}
+      {/* SECTION 1 : STATUT DES 2 BASES FIREBASE CLOUD FIRESTORE */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* Carte JSONBin #1 : Parties Classées FIDE */}
+        {/* Carte Firestore FIDE */}
         <div className="bg-[#131820] border border-[#232C3A] rounded-2xl p-5 space-y-5">
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1 min-w-0">
               <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-400">
                 <Trophy className="w-3.5 h-3.5 shrink-0" />
-                JSONBin #1 · Base Classée FIDE
+                Cloud Firestore · Base Classée FIDE
               </div>
               <h2 className="text-sm sm:text-base font-bold text-[#F1F4F8] font-mono break-all">
-                {session.binId}
+                {fideStatus.targetLabel}
               </h2>
+              <div className="text-[11px] font-mono text-[#6C788B] truncate">
+                Projet : {firebaseProjectId} · DB : {firebaseDatabaseId}
+              </div>
             </div>
             {renderStatusBadge(fideStatus)}
           </div>
 
           {fideStatus.lastError && (
-            <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-300 font-mono">
+            <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-300 font-mono break-words">
               Dernière erreur : {fideStatus.lastError}
             </div>
           )}
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-mono text-center">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 font-mono text-center">
             <div className="p-3 bg-[#19202B] border border-[#232C3A] rounded-xl">
               <div className="text-[11px] font-sans text-[#6C788B]">Tournois</div>
               <div className="text-lg font-bold text-[#F1F4F8] mt-0.5 tabular-nums">
@@ -631,9 +646,15 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
               </div>
             </div>
             <div className="p-3 bg-[#19202B] border border-[#232C3A] rounded-xl">
-              <div className="text-[11px] font-sans text-[#6C788B]">Requêtes</div>
+              <div className="text-[11px] font-sans text-[#6C788B]">Mois Elo</div>
+              <div className="text-lg font-bold text-[#F1F4F8] mt-0.5 tabular-nums">
+                {fideDb.ratingHistory.length}
+              </div>
+            </div>
+            <div className="p-3 bg-[#19202B] border border-[#232C3A] rounded-xl col-span-2 sm:col-span-1">
+              <div className="text-[11px] font-sans text-[#6C788B]">Syncs</div>
               <div className="text-xs font-bold text-emerald-400 mt-1.5 tabular-nums">
-                {fideStatus.getRequestsCount}G · {fideStatus.putRequestsCount}P
+                {fideStatus.readsCount}L · {fideStatus.writesCount}E
               </div>
             </div>
           </div>
@@ -646,7 +667,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                   ? new Date(fideStatus.lastSyncedAt).toLocaleString('fr-FR')
                   : fideDb.updatedAt
                   ? new Date(fideDb.updatedAt).toLocaleString('fr-FR')
-                  : 'Non synchronisé'}
+                  : 'En attente'}
               </strong>
             </span>
             <span className="font-mono text-[#6C788B]">{fideSizeKb} Ko</span>
@@ -654,38 +675,41 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
 
           <div className="flex items-center gap-2 pt-1">
             <IconButton
-              label="Lire depuis le Bin #1 (1 GET)"
+              label="Relire depuis Cloud Firestore"
               variant="surface"
               size="md"
               disabled={fideStatus.state === 'syncing'}
               onClick={onSyncFideFromCloud}
             >
               <RefreshCw
-                className={`w-4 h-4 ${fideStatus.state === 'syncing' ? 'animate-spin' : ''}`}
+                className={`w-4 h-4 ${
+                  fideStatus.state === 'syncing' ? 'animate-spin' : ''
+                }`}
               />
             </IconButton>
             <IconButton
-              label="Forcer l'envoi du cache vers Bin #1 (1 PUT · A2F)"
+              label="Forcer l'envoi du cache local vers Firebase Firestore (A2F)"
               variant="primary"
               size="md"
               disabled={fideStatus.state === 'syncing'}
               onClick={() =>
                 setPending2faAction({
                   variant: 'primary',
-                  badgeLabel: 'Écriture Cloud · Bin #1 FIDE',
-                  title: 'Écraser le Cloud Bin #1 avec le cache local ?',
+                  badgeLabel: 'Écriture Firebase · Base FIDE',
+                  title: 'Synchroniser tout le cache local FIDE vers Firestore ?',
                   subtitle:
-                    'Le contenu du JSONBin #1 va être remplacé par votre cache local actuel.',
+                    'Toutes les collections Firestore (profil, tournois, parties, adversaires, historique Elo) seront alignées avec votre cache local.',
                   itemLabel: `${fideDb.tournaments.length} tournois · ${fideDb.games.length} parties · ${fideDb.opponents.length} joueurs`,
                   details: [
-                    { label: 'Bin cible', value: session.binId },
+                    { label: 'Compte UID', value: firebaseUid },
                     {
                       label: 'Contenu local',
                       value: `${fideDb.games.length} parties / ${fideDb.ratingHistory.length} mois`,
                     },
                   ],
-                  confirmButtonLabel: 'Envoyer vers Bin #1 (A2F)',
-                  successMessage: 'Cache local envoyé vers JSONBin #1 (FIDE).',
+                  confirmButtonLabel: 'Envoyer vers Firebase (A2F)',
+                  successMessage:
+                    'Cache local FIDE synchronisé vers Cloud Firestore.',
                   run: onPushFideToCloud,
                 })
               }
@@ -706,23 +730,26 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
           </div>
         </div>
 
-        {/* Carte JSONBin #2 : Parties Amicales */}
+        {/* Carte Firestore Amical */}
         <div className="bg-[#131820] border border-[#232C3A] rounded-2xl p-5 space-y-5">
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1 min-w-0">
               <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-[#D4A853]">
                 <Coffee className="w-3.5 h-3.5 shrink-0" />
-                JSONBin #2 · Base Parties Amicales
+                Cloud Firestore · Base Parties Amicales
               </div>
               <h2 className="text-sm sm:text-base font-bold text-[#F1F4F8] font-mono break-all">
-                {session.friendlyBinId || DEFAULT_FRIENDLY_JSONBIN_BIN_ID}
+                {friendlyStatus.targetLabel}
               </h2>
+              <div className="text-[11px] font-mono text-[#6C788B] truncate">
+                Collections isolées : friendlyTournaments · friendlyGames · friendlyOpponents
+              </div>
             </div>
             {renderStatusBadge(friendlyStatus)}
           </div>
 
           {friendlyStatus.lastError && (
-            <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-300 font-mono">
+            <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-300 font-mono break-words">
               Dernière erreur : {friendlyStatus.lastError}
             </div>
           )}
@@ -747,9 +774,9 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
               </div>
             </div>
             <div className="p-3 bg-[#19202B] border border-[#232C3A] rounded-xl">
-              <div className="text-[11px] font-sans text-[#6C788B]">Requêtes</div>
+              <div className="text-[11px] font-sans text-[#6C788B]">Syncs</div>
               <div className="text-xs font-bold text-[#D4A853] mt-1.5 tabular-nums">
-                {friendlyStatus.getRequestsCount}G · {friendlyStatus.putRequestsCount}P
+                {friendlyStatus.readsCount}L · {friendlyStatus.writesCount}E
               </div>
             </div>
           </div>
@@ -762,7 +789,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                   ? new Date(friendlyStatus.lastSyncedAt).toLocaleString('fr-FR')
                   : friendlyDb.updatedAt
                   ? new Date(friendlyDb.updatedAt).toLocaleString('fr-FR')
-                  : 'Non synchronisé'}
+                  : 'En attente'}
               </strong>
             </span>
             <span className="font-mono text-[#6C788B]">{friendlySizeKb} Ko</span>
@@ -770,40 +797,35 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
 
           <div className="flex items-center gap-2 pt-1">
             <IconButton
-              label="Lire depuis le Bin #2 (1 GET)"
+              label="Relire depuis Firestore Amical"
               variant="surface"
               size="md"
               disabled={friendlyStatus.state === 'syncing'}
               onClick={onSyncFriendlyFromCloud}
             >
               <RefreshCw
-                className={`w-4 h-4 ${friendlyStatus.state === 'syncing' ? 'animate-spin' : ''}`}
+                className={`w-4 h-4 ${
+                  friendlyStatus.state === 'syncing' ? 'animate-spin' : ''
+                }`}
               />
             </IconButton>
             <IconButton
-              label="Forcer l'envoi du cache vers Bin #2 (1 PUT · A2F)"
+              label="Forcer l'envoi du cache amical vers Firestore (A2F)"
               variant="gold"
               size="md"
               disabled={friendlyStatus.state === 'syncing'}
               onClick={() =>
                 setPending2faAction({
                   variant: 'primary',
-                  badgeLabel: 'Écriture Cloud · Bin #2 Amical',
-                  title: 'Écraser le Cloud Bin #2 avec le cache local ?',
+                  badgeLabel: 'Écriture Firebase · Base Amicale',
+                  title: 'Synchroniser le cache amical vers Cloud Firestore ?',
                   subtitle:
-                    'Le contenu du JSONBin Amical va être remplacé par votre cache local actuel.',
+                    'Les collections amicales sur Firestore seront alignées avec votre cache local actuel.',
                   itemLabel: `${friendlyDb.tournaments.length} sessions · ${friendlyDb.games.length} parties · ${friendlyDb.opponents.length} joueurs`,
-                  details: [
-                    {
-                      label: 'Bin cible',
-                      value:
-                        session.friendlyBinId ||
-                        DEFAULT_FRIENDLY_JSONBIN_BIN_ID,
-                    },
-                  ],
-                  confirmButtonLabel: 'Envoyer vers Bin #2 (A2F)',
+                  details: [{ label: 'Compte UID', value: firebaseUid }],
+                  confirmButtonLabel: 'Envoyer vers Firebase (A2F)',
                   successMessage:
-                    'Cache local envoyé vers JSONBin #2 (Amical).',
+                    'Cache local amical synchronisé vers Cloud Firestore.',
                   run: onPushFriendlyToCloud,
                 })
               }
@@ -834,7 +856,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
               Corbeille Locale ({deletedVault.length})
             </h2>
             <p className="text-xs text-[#9BA7B8] mt-0.5">
-              Copie locale automatique de vos suppressions pour restauration en 1 clic.
+              Copie locale automatique de vos suppressions pour restauration en 1 clic vers Firebase.
             </p>
           </div>
           {deletedVault.length > 0 && (
@@ -894,7 +916,13 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-                      <span className={isFide ? 'text-emerald-400 font-bold' : 'text-[#D4A853] font-bold'}>
+                      <span
+                        className={
+                          isFide
+                            ? 'text-emerald-400 font-bold'
+                            : 'text-[#D4A853] font-bold'
+                        }
+                      >
                         {isFide ? 'Base FIDE' : 'Base Amicale'}
                       </span>
                       <span className="text-[#475569]">·</span>
@@ -912,15 +940,15 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
 
                   <div className="flex items-center gap-1.5 shrink-0">
                     <IconButton
-                      label="Restaurer cette donnée"
+                      label="Restaurer cette donnée dans Firebase"
                       variant="primary"
                       size="sm"
                       onClick={async () => {
                         await onRestoreDeletedItem(item);
                         showNotice(
-                          `"${item.label}" a été restauré avec succès dans la base ${
+                          `"${item.label}" a été restauré avec succès dans Firebase (${
                             isFide ? 'Classée FIDE' : 'Parties Amicales'
-                          }.`
+                          }).`
                         );
                       }}
                     >
@@ -951,13 +979,13 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
               Cache Local & Points de Restauration
             </h2>
             <p className="text-xs text-[#9BA7B8] mt-0.5">
-              Créez des points de sauvegarde locaux ou restaurez sélectivement un tournoi, une partie ou un joueur.
+              Créez des points de sauvegarde locaux ou restaurez sélectivement un tournoi, une partie ou un joueur vers Firebase.
             </p>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             <IconButton
-              label="Créer un point de sauvegarde Cache FIDE (#1)"
+              label="Créer un point de sauvegarde Base Classée FIDE"
               variant="primary"
               size="md"
               onClick={() => {
@@ -973,7 +1001,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
               <Save className="w-4 h-4" />
             </IconButton>
             <IconButton
-              label="Créer un point de sauvegarde Cache Amical (#2)"
+              label="Créer un point de sauvegarde Base Amicale"
               variant="gold"
               size="md"
               onClick={() => {
@@ -991,7 +1019,6 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
           </div>
         </div>
 
-        {/* Liste des points de restauration locaux */}
         {snapshots.length > 0 && (
           <div className="space-y-3">
             <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#6C788B] flex items-center gap-1.5">
@@ -1013,7 +1040,13 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                   >
                     <div className="space-y-1">
                       <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
-                        <span className={isFide ? 'text-emerald-400 font-bold' : 'text-[#D4A853] font-bold'}>
+                        <span
+                          className={
+                            isFide
+                              ? 'text-emerald-400 font-bold'
+                              : 'text-[#D4A853] font-bold'
+                          }
+                        >
                           {isFide ? 'Base Classée FIDE' : 'Base Amicale'}
                         </span>
                         <span className="text-[#6C788B]">
@@ -1058,7 +1091,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                             badgeLabel: 'Restauration Snapshot · Protégée A2F',
                             title: 'Restaurer intégralement ce point de sauvegarde ?',
                             subtitle:
-                              'Un snapshot automatique de l’état actuel sera créé juste avant la restauration, puis votre base sera restaurée à cet instant.',
+                              'Un snapshot automatique de l’état actuel sera créé juste avant la restauration, puis votre base Firebase sera restaurée à cet instant.',
                             itemLabel: snap.reason,
                             details: [
                               {
@@ -1071,7 +1104,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                             ],
                             requireCheckbox: true,
                             checkboxLabel:
-                              'Je confirme vouloir restaurer ma base à ce point de sauvegarde.',
+                              'Je confirme vouloir restaurer ma base Firebase à ce point de sauvegarde.',
                             confirmButtonLabel: 'Restaurer avec A2F',
                             successMessage: `Point de restauration du ${new Date(
                               snap.createdAt
@@ -1120,7 +1153,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
             {!selectedSnapshot && (
               <div className="flex items-center gap-1.5">
                 <IconButton
-                  label="Inspecter le cache FIDE (#1)"
+                  label="Inspecter le cache FIDE"
                   variant={inspectorLedger === 'fide' ? 'active' : 'surface'}
                   size="sm"
                   onClick={() => setInspectorLedger('fide')}
@@ -1128,7 +1161,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                   <Trophy className="w-3.5 h-3.5" />
                 </IconButton>
                 <IconButton
-                  label="Inspecter le cache Amical (#2)"
+                  label="Inspecter le cache Amical"
                   variant={inspectorLedger === 'friendly' ? 'gold' : 'surface'}
                   size="sm"
                   onClick={() => setInspectorLedger('friendly')}
@@ -1415,123 +1448,158 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
         </div>
       </div>
 
-      {/* SECTION 4 : CONFIGURATION DES CLÉS & ID DES 2 JSONBIN */}
-      <form
-        onSubmit={handleSaveConfig}
-        className="bg-[#131820] border border-[#232C3A] rounded-2xl p-5 space-y-5"
-      >
-        <div className="flex items-center justify-between gap-3 border-b border-[#232C3A] pb-4">
+      {/* SECTION 4 : ASSISTANT OPTIONNEL DE MIGRATION DEPUIS L'ANCIEN JSONBIN */}
+      <div className="bg-[#131820] border border-[#232C3A] rounded-2xl p-5 space-y-4">
+        <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-base font-bold text-[#F1F4F8] flex items-center gap-2">
-              <Database className="w-4 h-4 text-emerald-400" />
-              Identifiants des 2 JSONBin
+              <Database className="w-4 h-4 text-[#D4A853]" />
+              Migration ponctuelle depuis l’ancien JSONBin vers Firebase
             </h2>
             <p className="text-xs text-[#9BA7B8] mt-0.5">
-              Enregistrés localement et totalement isolés l’un de l’autre.
+              Récupérez en 1 clic vos anciennes parties, tournois, joueurs et relevés Elo stockés sur JSONBin pour les transférer vers Cloud Firestore.
             </p>
           </div>
-          {configSavedBanner && (
-            <span className="text-xs font-mono font-bold text-emerald-400">
-              ✓ Enregistré
-            </span>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {/* Config Bin #1 */}
-          <div className="p-4 bg-[#19202B] border border-[#232C3A] rounded-xl space-y-3">
-            <div className="text-[11px] font-mono font-bold text-emerald-400 uppercase tracking-wider">
-              1. JSONBin Officiel (Classé FIDE)
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#CBD5E1] mb-1.5">
-                ID du Bin Classé
-              </label>
-              <input
-                type="text"
-                required
-                value={binIdInput}
-                onChange={(e) => setBinIdInput(e.target.value)}
-                className="w-full px-3 py-2 bg-[#131820] border border-[#2B3647] rounded-xl font-mono text-xs text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#CBD5E1] mb-1.5">
-                Clé Principale (X-Master-Key)
-              </label>
-              <div className="relative">
-                <KeyRound className="w-3.5 h-3.5 text-[#6C788B] absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="password"
-                  required
-                  value={masterKeyInput}
-                  onChange={(e) => setMasterKeyInput(e.target.value)}
-                  className="w-full pl-8 pr-3 py-2 bg-[#131820] border border-[#2B3647] rounded-xl font-mono text-xs text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Config Bin #2 */}
-          <div className="p-4 bg-[#19202B] border border-[#232C3A] rounded-xl space-y-3">
-            <div className="text-[11px] font-mono font-bold text-[#D4A853] uppercase tracking-wider">
-              2. JSONBin Indépendant (Parties Amicales)
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#CBD5E1] mb-1.5">
-                ID du Bin Amical
-              </label>
-              <input
-                type="text"
-                required
-                value={friendlyBinIdInput}
-                onChange={(e) => setFriendlyBinIdInput(e.target.value)}
-                className="w-full px-3 py-2 bg-[#131820] border border-[#2B3647] rounded-xl font-mono text-xs text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#CBD5E1] mb-1.5">
-                Clé Principale Bin Amical (X-Master-Key)
-              </label>
-              <div className="relative">
-                <KeyRound className="w-3.5 h-3.5 text-[#6C788B] absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="password"
-                  required
-                  value={friendlyMasterKeyInput}
-                  onChange={(e) => setFriendlyMasterKeyInput(e.target.value)}
-                  className="w-full pl-8 pr-3 py-2 bg-[#131820] border border-[#2B3647] rounded-xl font-mono text-xs text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between gap-3 pt-2">
           <IconButton
-            label="Remettre les IDs par défaut"
+            label={
+              showLegacyMigration
+                ? 'Masquer l’assistant de migration'
+                : 'Ouvrir l’assistant de migration JSONBin'
+            }
             variant="surface"
-            size="md"
-            onClick={() => {
-              setBinIdInput(DEFAULT_JSONBIN_BIN_ID);
-              setMasterKeyInput(DEFAULT_JSONBIN_MASTER_KEY);
-              setFriendlyBinIdInput(DEFAULT_FRIENDLY_JSONBIN_BIN_ID);
-              setFriendlyMasterKeyInput(DEFAULT_FRIENDLY_JSONBIN_MASTER_KEY);
-            }}
+            size="sm"
+            onClick={() => setShowLegacyMigration((prev) => !prev)}
           >
-            <RotateCcw className="w-4 h-4" />
-          </IconButton>
-
-          <IconButton
-            type="submit"
-            label="Enregistrer la configuration des 2 Bins"
-            variant="primary"
-            size="md"
-          >
-            <Check className="w-4 h-4" />
+            {showLegacyMigration ? (
+              <ChevronUp className="w-4 h-4" />
+            ) : (
+              <ChevronDown className="w-4 h-4" />
+            )}
           </IconButton>
         </div>
-      </form>
+
+        {showLegacyMigration && (
+          <div className="space-y-4 pt-3 border-t border-[#232C3A]">
+            {migrationError && (
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-200 font-mono">
+                {migrationError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <div className="p-4 bg-[#19202B] border border-[#232C3A] rounded-xl space-y-3">
+                <div className="text-[11px] font-mono font-bold text-emerald-400 uppercase tracking-wider">
+                  Ancien JSONBin #1 (Classé FIDE)
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#CBD5E1] mb-1">
+                    ID du Bin Classé
+                  </label>
+                  <input
+                    type="text"
+                    value={legacyFideBinId}
+                    onChange={(e) => setLegacyFideBinId(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#131820] border border-[#2B3647] rounded-xl font-mono text-xs text-[#F1F4F8]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#CBD5E1] mb-1">
+                    X-Master-Key
+                  </label>
+                  <div className="relative">
+                    <KeyRound className="w-3.5 h-3.5 text-[#6C788B] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="password"
+                      value={legacyFideKey}
+                      onChange={(e) => setLegacyFideKey(e.target.value)}
+                      className="w-full pl-8 pr-3 py-2 bg-[#131820] border border-[#2B3647] rounded-xl font-mono text-xs text-[#F1F4F8]"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-4 bg-[#19202B] border border-[#232C3A] rounded-xl space-y-3">
+                <div className="text-[11px] font-mono font-bold text-[#D4A853] uppercase tracking-wider">
+                  Ancien JSONBin #2 (Parties Amicales)
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#CBD5E1] mb-1">
+                    ID du Bin Amical
+                  </label>
+                  <input
+                    type="text"
+                    value={legacyFriendlyBinId}
+                    onChange={(e) => setLegacyFriendlyBinId(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#131820] border border-[#2B3647] rounded-xl font-mono text-xs text-[#F1F4F8]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#CBD5E1] mb-1">
+                    X-Master-Key Amical
+                  </label>
+                  <div className="relative">
+                    <KeyRound className="w-3.5 h-3.5 text-[#6C788B] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="password"
+                      value={legacyFriendlyKey}
+                      onChange={(e) => setLegacyFriendlyKey(e.target.value)}
+                      className="w-full pl-8 pr-3 py-2 bg-[#131820] border border-[#2B3647] rounded-xl font-mono text-xs text-[#F1F4F8]"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <button
+                type="button"
+                disabled={isMigratingLegacy}
+                onClick={() => handleRunLegacyMigration('merge')}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                <UploadCloud
+                  className={`w-4 h-4 ${isMigratingLegacy ? 'animate-pulse' : ''}`}
+                />
+                <span>
+                  {isMigratingLegacy
+                    ? 'Migration vers Firestore en cours...'
+                    : 'Importer & fusionner depuis JSONBin vers Firebase'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={isMigratingLegacy}
+                onClick={() =>
+                  setPending2faAction({
+                    variant: 'danger',
+                    badgeLabel: 'Migration intégrale · JSONBin → Firebase',
+                    title: 'Remplacer toute la base Firebase par les anciens JSONBin ?',
+                    subtitle:
+                      'Un snapshot automatique de votre base Firebase actuelle sera créé avant le remplacement.',
+                    itemLabel: `Bin FIDE ${legacyFideBinId} + Bin Amical ${legacyFriendlyBinId}`,
+                    details: [
+                      { label: 'Bin #1 FIDE', value: legacyFideBinId },
+                      { label: 'Bin #2 Amical', value: legacyFriendlyBinId },
+                    ],
+                    requireCheckbox: true,
+                    checkboxLabel:
+                      'Je confirme vouloir remplacer mes données Firebase actuelles par le contenu des anciens JSONBin.',
+                    confirmButtonLabel: 'Migrer & Remplacer (A2F)',
+                    successMessage:
+                      'Migration complète depuis JSONBin vers Cloud Firestore terminée.',
+                    run: () => handleRunLegacyMigration('replace'),
+                  })
+                }
+                className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-200 text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                <span>Importer en remplaçant tout (A2F)</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
 
       <TwoFactorChallengeModal
         isOpen={Boolean(pending2faAction)}
@@ -1559,4 +1627,3 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
     </div>
   );
 };
-

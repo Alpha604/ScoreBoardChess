@@ -2,7 +2,7 @@
   "entities": {
     "PlayerProfile": {
       "title": "PlayerProfile",
-      "description": "Official FIDE player profile and current ratings across Standard, Rapid, and Blitz cadences.",
+      "description": "Official FIDE player profile, current ratings across Standard, Rapid, and Blitz cadences, and optional 2FA TOTP settings.",
       "type": "object",
       "properties": {
         "uid": {
@@ -25,12 +25,19 @@
           "maxLength": 20,
           "pattern": "^[0-9]*$"
         },
+        "ffeId": {
+          "type": "string",
+          "description": "Official FFE federation code",
+          "minLength": 0,
+          "maxLength": 15,
+          "pattern": "^[A-Z0-9]*$"
+        },
         "federation": {
           "type": "string",
-          "description": "3-letter FIDE Federation code (e.g. FRA, BEL, SUI)",
+          "description": "2 to 4 letter FIDE Federation code (e.g. FRA, BEL, FIDE)",
           "minLength": 2,
-          "maxLength": 3,
-          "pattern": "^[A-Z]{2,3}$"
+          "maxLength": 4,
+          "pattern": "^[A-Z]{2,4}$"
         },
         "club": {
           "type": "string",
@@ -69,6 +76,10 @@
           "type": "number",
           "description": "Personal target FIDE Standard rating goal"
         },
+        "twoFactorAuth": {
+          "type": "object",
+          "description": "Optional Microsoft Authenticator TOTP configuration"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -84,6 +95,7 @@
         "uid",
         "displayName",
         "fideId",
+        "ffeId",
         "federation",
         "club",
         "fideTitle",
@@ -97,9 +109,135 @@
         "updatedAt"
       ]
     },
+    "OpponentPlayer": {
+      "title": "OpponentPlayer",
+      "description": "Tracked opponent directory entry with per-cadence Elo ratings and uncertainty flags.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Formatted opponent name (LAST, First)",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "isNameUncertain": {
+          "type": "boolean",
+          "description": "Whether opponent identity is uncertain"
+        },
+        "fideId": {
+          "type": "string",
+          "description": "Opponent FIDE ID",
+          "minLength": 0,
+          "maxLength": 20,
+          "pattern": "^[0-9]*$"
+        },
+        "ffeId": {
+          "type": "string",
+          "description": "Opponent FFE ID",
+          "minLength": 0,
+          "maxLength": 15,
+          "pattern": "^[A-Z0-9]*$"
+        },
+        "elo": {
+          "type": "number",
+          "description": "Legacy primary rating synced with standardElo (0 if unknown)"
+        },
+        "standardElo": {
+          "type": "number",
+          "description": "Opponent Standard Elo (0 if unknown)"
+        },
+        "rapidElo": {
+          "type": "number",
+          "description": "Opponent Rapid Elo (0 if unknown)"
+        },
+        "blitzElo": {
+          "type": "number",
+          "description": "Opponent Blitz Elo (0 if unknown)"
+        },
+        "isEloUnknown": {
+          "type": "boolean",
+          "description": "Whether all cadence Elos are unknown"
+        },
+        "isStandardEloUnknown": {
+          "type": "boolean",
+          "description": "Whether Standard Elo is unknown"
+        },
+        "isRapidEloUnknown": {
+          "type": "boolean",
+          "description": "Whether Rapid Elo is unknown"
+        },
+        "isBlitzEloUnknown": {
+          "type": "boolean",
+          "description": "Whether Blitz Elo is unknown"
+        },
+        "title": {
+          "type": "string",
+          "description": "Official FIDE title",
+          "enum": ["None", "CM", "FM", "IM", "GM", "WCM", "WFM", "WIM", "WGM"],
+          "maxLength": 10
+        },
+        "federation": {
+          "type": "string",
+          "description": "2 to 4 letter FIDE federation code",
+          "minLength": 2,
+          "maxLength": 4,
+          "pattern": "^[A-Z]{2,4}$"
+        },
+        "club": {
+          "type": "string",
+          "description": "Opponent chess club",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "notes": {
+          "type": "string",
+          "description": "Preparation and scouting notes",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "isNameUncertain",
+        "fideId",
+        "ffeId",
+        "elo",
+        "standardElo",
+        "rapidElo",
+        "blitzElo",
+        "isEloUnknown",
+        "isStandardEloUnknown",
+        "isRapidEloUnknown",
+        "isBlitzEloUnknown",
+        "title",
+        "federation",
+        "club",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
     "Tournament": {
       "title": "Tournament",
-      "description": "FIDE-rated tournament or team championship event tracked by the player.",
+      "description": "Tournament or friendly session tracked by the player, with optional manual performance and Elo delta.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -157,6 +295,14 @@
           "type": "number",
           "description": "Total scheduled rounds in the tournament"
         },
+        "totalPlayers": {
+          "type": "number",
+          "description": "Optional total number of participants"
+        },
+        "finalRank": {
+          "type": "number",
+          "description": "Optional final placement rank"
+        },
         "startingElo": {
           "type": "number",
           "description": "Player FIDE Elo at the start of the tournament"
@@ -164,8 +310,22 @@
         "status": {
           "type": "string",
           "description": "Tournament progress status",
-          "enum": ["upcoming", "ongoing", "completed"],
+          "enum": ["upcoming", "ongoing", "completed", "paused", "archived"],
           "maxLength": 16
+        },
+        "isPaused": {
+          "type": "boolean",
+          "description": "Whether the tournament is paused awaiting details"
+        },
+        "pausedNotes": {
+          "type": "string",
+          "description": "Reason for paused state",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "pausedFields": {
+          "type": "array",
+          "description": "Fields marked as paused"
         },
         "normTarget": {
           "type": "string",
@@ -178,6 +338,14 @@
           "description": "Tournament preparation and summary notes",
           "minLength": 0,
           "maxLength": 1000
+        },
+        "manualPerformance": {
+          "type": "number",
+          "description": "Optional manually entered FIDE performance rating"
+        },
+        "manualEloDelta": {
+          "type": "number",
+          "description": "Optional manually entered net Elo delta"
         },
         "createdAt": {
           "type": "string",
@@ -202,6 +370,9 @@
         "totalRounds",
         "startingElo",
         "status",
+        "isPaused",
+        "pausedNotes",
+        "pausedFields",
         "normTarget",
         "notes",
         "createdAt",
@@ -210,7 +381,7 @@
     },
     "FideGame": {
       "title": "FideGame",
-      "description": "Individual FIDE-rated game record with Elo calculation, ECO opening, and PGN.",
+      "description": "Individual game record (official or friendly) with Elo calculation, ECO opening, PGN, and optional Chess.com link.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -222,7 +393,7 @@
         },
         "tournamentId": {
           "type": "string",
-          "description": "Referenced Tournament document ID",
+          "description": "Referenced Tournament document ID or 'free_game'",
           "minLength": 1,
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
@@ -260,11 +431,22 @@
           "type": "number",
           "description": "User FIDE Elo at game time"
         },
+        "opponentId": {
+          "type": "string",
+          "description": "Optional referenced OpponentPlayer document ID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "opponentName": {
           "type": "string",
           "description": "Opponent full name",
           "minLength": 1,
           "maxLength": 80
+        },
+        "opponentNameUncertain": {
+          "type": "boolean",
+          "description": "Whether opponent name is uncertain"
         },
         "opponentFideId": {
           "type": "string",
@@ -272,6 +454,13 @@
           "minLength": 0,
           "maxLength": 20,
           "pattern": "^[0-9]*$"
+        },
+        "opponentFfeId": {
+          "type": "string",
+          "description": "Opponent FFE ID",
+          "minLength": 0,
+          "maxLength": 15,
+          "pattern": "^[A-Z0-9]*$"
         },
         "opponentTitle": {
           "type": "string",
@@ -281,14 +470,18 @@
         },
         "opponentElo": {
           "type": "number",
-          "description": "Opponent official FIDE Elo"
+          "description": "Opponent official FIDE Elo (0 if unknown)"
+        },
+        "opponentEloUnknown": {
+          "type": "boolean",
+          "description": "Whether opponent Elo is unknown"
         },
         "opponentFederation": {
           "type": "string",
-          "description": "Opponent 3-letter FIDE federation",
+          "description": "Opponent 2 to 4 letter FIDE federation",
           "minLength": 2,
-          "maxLength": 3,
-          "pattern": "^[A-Z]{2,3}$"
+          "maxLength": 4,
+          "pattern": "^[A-Z]{2,4}$"
         },
         "result": {
           "type": "string",
@@ -311,15 +504,15 @@
         },
         "ecoCode": {
           "type": "string",
-          "description": "Encyclopaedia of Chess Openings code (A00-E99)",
-          "minLength": 3,
-          "maxLength": 3,
-          "pattern": "^[A-E][0-9]{2}$"
+          "description": "Optional ECO opening code (e.g. B90)",
+          "minLength": 0,
+          "maxLength": 6,
+          "pattern": "^([A-E][0-9]{2}[A-Z0-9]{0,3})?$"
         },
         "openingName": {
           "type": "string",
           "description": "Opening and variation name",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 120
         },
         "movesCount": {
@@ -344,7 +537,13 @@
           "type": "string",
           "description": "Game moves in PGN format",
           "minLength": 0,
-          "maxLength": 5000
+          "maxLength": 12000
+        },
+        "chessComUrl": {
+          "type": "string",
+          "description": "Optional Chess.com analysis URL",
+          "minLength": 0,
+          "maxLength": 500
         },
         "keyMomentNote": {
           "type": "string",
@@ -373,9 +572,12 @@
         "playerColor",
         "playerElo",
         "opponentName",
+        "opponentNameUncertain",
         "opponentFideId",
+        "opponentFfeId",
         "opponentTitle",
         "opponentElo",
+        "opponentEloUnknown",
         "opponentFederation",
         "result",
         "playerScore",
@@ -386,6 +588,7 @@
         "movesCount",
         "termination",
         "pgn",
+        "chessComUrl",
         "keyMomentNote",
         "createdAt",
         "updatedAt"
@@ -393,7 +596,7 @@
     },
     "MonthlyRatingRecord": {
       "title": "MonthlyRatingRecord",
-      "description": "Official monthly FIDE rating list snapshot (published on the 1st of each month).",
+      "description": "Official monthly FIDE rating list snapshot across Standard, Rapid, and Blitz cadences.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -430,6 +633,34 @@
           "type": "number",
           "description": "Monthly Standard Elo net change"
         },
+        "standardPlayed": {
+          "type": "boolean",
+          "description": "Whether Standard cadence was played for this publication"
+        },
+        "rapidGamesCount": {
+          "type": "number",
+          "description": "Rated Rapid games included in this monthly period"
+        },
+        "rapidDelta": {
+          "type": "number",
+          "description": "Monthly Rapid Elo net change"
+        },
+        "rapidPlayed": {
+          "type": "boolean",
+          "description": "Whether Rapid cadence was played for this publication"
+        },
+        "blitzGamesCount": {
+          "type": "number",
+          "description": "Rated Blitz games included in this monthly period"
+        },
+        "blitzDelta": {
+          "type": "number",
+          "description": "Monthly Blitz Elo net change"
+        },
+        "blitzPlayed": {
+          "type": "boolean",
+          "description": "Whether Blitz cadence was played for this publication"
+        },
         "fideRankNational": {
           "type": "number",
           "description": "Optional national active ranking position (0 if unset)"
@@ -459,6 +690,13 @@
         "blitzElo",
         "standardGamesCount",
         "standardDelta",
+        "standardPlayed",
+        "rapidGamesCount",
+        "rapidDelta",
+        "rapidPlayed",
+        "blitzGamesCount",
+        "blitzDelta",
+        "blitzPlayed",
         "fideRankNational",
         "notes",
         "createdAt",
@@ -469,19 +707,35 @@
   "firestore": {
     "/players/{userId}": {
       "schema": "PlayerProfile",
-      "description": "Stores each player's FIDE profile, keyed by their Firebase Auth UID."
+      "description": "Stores each player's official FIDE profile and 2FA settings, keyed by their Firebase Auth UID."
     },
     "/tournaments/{tournamentId}": {
       "schema": "Tournament",
-      "description": "Stores FIDE tournaments tracked by users."
+      "description": "Stores official FIDE tournaments tracked by users."
     },
     "/games/{gameId}": {
       "schema": "FideGame",
-      "description": "Stores individual FIDE-rated games linked to a tournament."
+      "description": "Stores individual official FIDE-rated games (tournament-linked or 'free_game')."
+    },
+    "/opponents/{opponentId}": {
+      "schema": "OpponentPlayer",
+      "description": "Stores official opponents directory with multi-cadence Elos."
     },
     "/ratingHistory/{ratingId}": {
       "schema": "MonthlyRatingRecord",
-      "description": "Stores monthly FIDE rating snapshots (1st of each month)."
+      "description": "Stores monthly FIDE rating snapshots across Standard, Rapid, and Blitz."
+    },
+    "/friendlyTournaments/{tournamentId}": {
+      "schema": "Tournament",
+      "description": "Stores friendly training tournaments and sessions isolated from official FIDE Elo."
+    },
+    "/friendlyGames/{gameId}": {
+      "schema": "FideGame",
+      "description": "Stores individual friendly games (tournament-linked or 'free_game')."
+    },
+    "/friendlyOpponents/{opponentId}": {
+      "schema": "OpponentPlayer",
+      "description": "Stores friendly opponents directory isolated from official FIDE."
     }
   }
 }
