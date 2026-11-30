@@ -18,6 +18,7 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Shield,
   ShieldAlert,
   ShieldCheck,
   Swords,
@@ -36,6 +37,7 @@ import { FederationFlag } from './components/FederationFlag';
 import { FriendlySection } from './components/FriendlySection';
 import { GamesSection } from './components/GamesSection';
 import { IconButton } from './components/IconButton';
+import { InterclubSection } from './components/InterclubSection';
 import {
   DesktopLiquidRail,
   LedgerNavTab,
@@ -99,6 +101,7 @@ import {
 } from './services/ledgerStorageService';
 import {
   FideGame,
+  InterclubMatch,
   MonthlyRatingRecord,
   OpponentPlayer,
   PlayerProfile,
@@ -116,6 +119,7 @@ import {
   hasQuestionMarkName,
   isOpponentEloUnknownForCadence,
   sanitizeFideGamePayload,
+  sanitizeInterclubMatchPayload,
   sanitizeMonthlyRatingPayload,
   sanitizeOpponentPayload,
   sanitizePlayerProfilePayload,
@@ -228,6 +232,7 @@ export default function App() {
   const tournaments = dbState.tournaments || [];
   const games = dbState.games || [];
   const ratingHistory = dbState.ratingHistory || [];
+  const interclubMatches = dbState.interclubMatches || [];
 
   const triggerUndoToast = useCallback(
     (item: DeletedVaultItem | undefined, message: string) => {
@@ -305,7 +310,7 @@ export default function App() {
 
     const markStreamLoaded = (streamName: string) => {
       loadedStreams.add(streamName);
-      if (loadedStreams.size >= 8) {
+      if (loadedStreams.size >= 9) {
         setInitialLoadComplete(true);
         setIsLoading(false);
       }
@@ -405,7 +410,28 @@ export default function App() {
           if (
             next.tournaments.length > 0 ||
             next.games.length > 0 ||
-            next.ratingHistory.length > 0
+            next.ratingHistory.length > 0 ||
+            (next.interclubMatches?.length || 0) > 0
+          ) {
+            saveLocalCache(next);
+          }
+          return next;
+        });
+      },
+      onInterclubMatches: (remoteInterclubs) => {
+        markStreamLoaded('interclubMatches');
+        setDbState((prev) => {
+          const next = {
+            ...prev,
+            updatedAt: new Date().toISOString(),
+            interclubMatches: remoteInterclubs,
+          };
+          prevSyncedFideRef.current = next;
+          if (
+            next.tournaments.length > 0 ||
+            next.games.length > 0 ||
+            next.ratingHistory.length > 0 ||
+            (next.interclubMatches?.length || 0) > 0
           ) {
             saveLocalCache(next);
           }
@@ -1281,6 +1307,64 @@ export default function App() {
     });
   };
 
+  const handleSaveInterclubMatch = async (
+    input: Omit<InterclubMatch, 'id' | 'ownerId'>,
+    existingId?: string
+  ) => {
+    const clean = sanitizeInterclubMatchPayload(currentUid, input);
+    const nextMatches = existingId
+      ? interclubMatches.map((m) =>
+          m.id === existingId ? { ...clean, id: existingId } : m
+        )
+      : [
+          ...interclubMatches,
+          {
+            ...clean,
+            id: `ic_${Date.now().toString(36)}`,
+          },
+        ];
+
+    await persistUpdate(
+      {
+        ...dbState,
+        interclubMatches: nextMatches,
+      },
+      { skipAutoCreateOpponentsFromGames: true }
+    );
+  };
+
+  const handleDeleteInterclubMatch = async (id: string) => {
+    const target = interclubMatches.find((m) => m.id === id);
+    setSnapshots(
+      createAutoSnapshotIfSignificant(
+        'fide',
+        `Avant suppression Interclub R${target?.round || '?'} vs ${target?.opponentTeamName || id}`,
+        dbState,
+        true
+      )
+    );
+    if (target) {
+      const label = `R${target.round} · ${target.myTeamName} vs ${target.opponentTeamName}`;
+      const updatedVault = addDeletedItemToVault({
+        ledger: 'fide',
+        itemType: 'interclub',
+        label,
+        details: `${target.division} (${target.datePlayed}) · ${target.myScore}-${target.opponentScore}`,
+        data: target,
+      });
+      setDeletedVault(updatedVault);
+      triggerUndoToast(updatedVault[0], `Rencontre « ${label} » supprimée`);
+    }
+    const nextMatches = interclubMatches.filter((m) => m.id !== id);
+    await persistUpdate(
+      {
+        ...dbState,
+        interclubMatches: nextMatches,
+      },
+      { skipAutoCreateOpponentsFromGames: true }
+    );
+  };
+
   const handleLoadSampleData = async () => {
     const sampleDb = buildSampleFideLedgerDatabase(currentUid);
     if (games.length > 0 || tournaments.length > 0) {
@@ -1672,6 +1756,16 @@ export default function App() {
           ? ratingHistory.map((x) => (x.id === r.id ? r : x))
           : [...ratingHistory, r];
         await persistUpdate({ ...dbState, ratingHistory: nextRatings });
+      } else if (item.itemType === 'interclub') {
+        const m = item.data as InterclubMatch;
+        const exists = interclubMatches.some((x) => x.id === m.id);
+        const nextMatches = exists
+          ? interclubMatches.map((x) => (x.id === m.id ? m : x))
+          : [...interclubMatches, m];
+        await persistUpdate(
+          { ...dbState, interclubMatches: nextMatches },
+          { skipAutoCreateOpponentsFromGames: true }
+        );
       }
     } else {
       // Restauration dans la base Parties Amicales
@@ -1970,6 +2064,10 @@ export default function App() {
       title: 'Tournois classés',
       subtitle: 'Suivi des compétitions officielles et rondes',
     },
+    interclub: {
+      title: 'Interclubs & Équipes',
+      subtitle: 'Feuilles de match échiquier par échiquier, scores FFE et bilan saison',
+    },
     games: {
       title: 'Parties classées',
       subtitle: 'Historique PGN, ouvertures et variations Elo',
@@ -2003,6 +2101,7 @@ export default function App() {
         profile={profile}
         currentStd={dashboardStats.currentStd}
         tournamentsCount={tournaments.length}
+        interclubMatchesCount={interclubMatches.length}
         gamesCount={games.length}
         opponentsCount={opponents.length}
         friendlyGamesCount={friendlyGames.length}
@@ -2316,6 +2415,7 @@ export default function App() {
               activeTab !== 'settings' &&
               games.length === 0 &&
               tournaments.length === 0 &&
+              interclubMatches.length === 0 &&
               ratingHistory.length === 0 && (
                 <div className="ind-panel p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-[#E5A93C]/35">
                   <div className="space-y-1 max-w-2xl">
@@ -2470,6 +2570,19 @@ export default function App() {
                           onClick={() => setActiveTab('tournaments')}
                         >
                           <Trophy className="w-4 h-4" />
+                        </IconButton>
+                        <IconButton
+                          variant="surface"
+                          size="lg"
+                          label="Ouvrir les Interclubs & Matchs par Équipe"
+                          badge={
+                            interclubMatches.length > 0
+                              ? interclubMatches.length
+                              : undefined
+                          }
+                          onClick={() => setActiveTab('interclub')}
+                        >
+                          <Shield className="w-4 h-4 text-emerald-400" />
                         </IconButton>
                         <IconButton
                           variant="surface"
@@ -2992,6 +3105,22 @@ export default function App() {
             />
           )}
 
+          {/* ONGLET 2B : INTERCLUBS & MATCHS PAR ÉQUIPE */}
+          {activeTab === 'interclub' && (
+            <InterclubSection
+              matches={interclubMatches}
+              games={games}
+              opponents={opponents}
+              profile={profile}
+              onSaveMatch={handleSaveInterclubMatch}
+              onDeleteMatch={handleDeleteInterclubMatch}
+              onSaveGame={handleSaveGame}
+              twoFactorAuth={profile?.twoFactorAuth}
+              accountName={profile?.displayName}
+              onUpdateTwoFactorAuth={handleUpdateTwoFactorAuth}
+            />
+          )}
+
           {/* ONGLET 3 : PARTIES CLASSÉES */}
           {activeTab === 'games' && (
             <GamesSection
@@ -3238,6 +3367,7 @@ export default function App() {
         currentStd={dashboardStats.currentStd}
         currentRapid={dashboardStats.currentRapid}
         currentBlitz={dashboardStats.currentBlitz}
+        interclubMatchesCount={interclubMatches.length}
         friendlyGamesCount={friendlyGames.length}
         isAnySyncing={isAnySyncing}
         onClose={() => setIsMobileMoreOpen(false)}

@@ -6,6 +6,7 @@ import {
   MoreHorizontal,
   RefreshCw,
   Settings,
+  Shield,
   Swords,
   TrendingUp,
   Trophy,
@@ -20,6 +21,7 @@ import { IconButton } from './IconButton';
 export type LedgerNavTab =
   | 'dashboard'
   | 'tournaments'
+  | 'interclub'
   | 'games'
   | 'players'
   | 'statistics'
@@ -107,7 +109,7 @@ export const MobileLiquidDock: React.FC<MobileLiquidDockProps> = ({
     {
       id: 'more',
       shortLabel: 'Plus',
-      fullLabel: 'Amical & Cloud',
+      fullLabel: 'Interclub, Amical & Cloud',
       icon: MoreHorizontal,
       badge: deletedVaultCount > 0 ? deletedVaultCount : undefined,
       tone: 'gold',
@@ -116,7 +118,9 @@ export const MobileLiquidDock: React.FC<MobileLiquidDockProps> = ({
 
   const activeSlotIndex = isMoreOpen
     ? 5
-    : activeTab === 'friendly' || activeTab === 'settings'
+    : activeTab === 'interclub' ||
+      activeTab === 'friendly' ||
+      activeTab === 'settings'
     ? 5
     : Math.max(
         0,
@@ -356,6 +360,7 @@ interface DesktopLiquidRailProps {
   profile: PlayerProfile | null;
   currentStd: number;
   tournamentsCount: number;
+  interclubMatchesCount?: number;
   gamesCount: number;
   opponentsCount: number;
   friendlyGamesCount: number;
@@ -372,6 +377,7 @@ export const DesktopLiquidRail: React.FC<DesktopLiquidRailProps> = ({
   profile,
   currentStd,
   tournamentsCount,
+  interclubMatchesCount = 0,
   gamesCount,
   opponentsCount,
   friendlyGamesCount,
@@ -396,6 +402,14 @@ export const DesktopLiquidRail: React.FC<DesktopLiquidRailProps> = ({
       shortLabel: 'Tournois',
       icon: Trophy,
       badge: tournamentsCount,
+      tone: 'emerald',
+    },
+    {
+      id: 'interclub',
+      label: 'Interclubs & Équipes',
+      shortLabel: 'Interclub',
+      icon: Shield,
+      badge: interclubMatchesCount > 0 ? interclubMatchesCount : undefined,
       tone: 'emerald',
     },
     {
@@ -730,6 +744,7 @@ interface MobileLiquidMoreSheetProps {
   currentStd: number;
   currentRapid: number;
   currentBlitz: number;
+  interclubMatchesCount?: number;
   friendlyGamesCount: number;
   isAnySyncing: boolean;
   onClose: () => void;
@@ -746,6 +761,7 @@ export const MobileLiquidMoreSheet: React.FC<MobileLiquidMoreSheetProps> = ({
   currentStd,
   currentRapid,
   currentBlitz,
+  interclubMatchesCount = 0,
   friendlyGamesCount,
   isAnySyncing,
   onClose,
@@ -839,6 +855,30 @@ export const MobileLiquidMoreSheet: React.FC<MobileLiquidMoreSheetProps> = ({
         </div>
 
         <div className="grid grid-cols-2 gap-2.5 text-xs">
+          <button
+            type="button"
+            onClick={() => {
+              onSelectTab('interclub');
+              onClose();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className={`col-span-2 p-3.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+              activeTab === 'interclub'
+                ? 'liquid-glass-lens text-[#F1F5F9]'
+                : 'bg-[#12161E] border-[#222A36] text-[#CBD5E1]'
+            }`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Shield className="w-4 h-4 text-[#E5A93C] shrink-0" />
+              <div className="min-w-0">
+                <div className="font-bold truncate">Interclubs &amp; Matchs par Équipe</div>
+                <div className="text-[10px] font-mono text-[#94A3B8]">
+                  {interclubMatchesCount} rencontre(s) · Feuilles de match
+                </div>
+              </div>
+            </div>
+          </button>
+
           <button
             type="button"
             onClick={() => {

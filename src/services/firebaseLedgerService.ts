@@ -20,6 +20,11 @@ import {
   FideTitle,
   GameResult,
   GameTermination,
+  InterclubBoard,
+  InterclubBoardResult,
+  InterclubMatch,
+  InterclubMatchStatus,
+  InterclubScoringRule,
   MonthlyRatingRecord,
   OpponentPlayer,
   PlayerColor,
@@ -33,6 +38,7 @@ import {
   FREE_GAME_TOURNAMENT_ID,
   FREE_GAME_TOURNAMENT_NAME,
   sanitizeFideGamePayload,
+  sanitizeInterclubMatchPayload,
   sanitizeMonthlyRatingPayload,
   sanitizeOpponentPayload,
   sanitizePlayerProfilePayload,
@@ -52,6 +58,8 @@ export interface FirestoreKnownSets {
   archivedTournaments: Set<string>;
   games: Set<string>;
   ratingHistory: Set<string>;
+  interclubMatches: Set<string>;
+  archivedInterclubMatches: Set<string>;
   friendlyOpponents: Set<string>;
   friendlyTournaments: Set<string>;
   archivedFriendlyTournaments: Set<string>;
@@ -66,6 +74,8 @@ export function createEmptyKnownSets(): FirestoreKnownSets {
     archivedTournaments: new Set(),
     games: new Set(),
     ratingHistory: new Set(),
+    interclubMatches: new Set(),
+    archivedInterclubMatches: new Set(),
     friendlyOpponents: new Set(),
     friendlyTournaments: new Set(),
     archivedFriendlyTournaments: new Set(),
@@ -364,6 +374,71 @@ function serializeMonthlyRatingForFirestore(
   return payload;
 }
 
+function serializeInterclubMatchForFirestore(
+  uid: string,
+  match: InterclubMatch,
+  isUpdate: boolean
+): Record<string, unknown> {
+  const clean = sanitizeInterclubMatchPayload(uid, match);
+  const serializedBoards = clean.boards.slice(0, 16).map((b) => {
+    const boardDoc: Record<string, unknown> = {
+      boardNumber: b.boardNumber,
+      myColor: b.myColor,
+      myPlayerName: (b.myPlayerName || `Échiquier ${b.boardNumber}`).slice(0, 80),
+      myPlayerElo: Math.max(0, Math.min(3500, Math.round(b.myPlayerElo))),
+      isMe: Boolean(b.isMe),
+      opponentName: (b.opponentName || 'Adversaire').slice(0, 80),
+      opponentElo: Math.max(0, Math.min(3500, Math.round(b.opponentElo))),
+      result: b.result,
+      myBoardPoints: b.myBoardPoints,
+      opponentBoardPoints: b.opponentBoardPoints,
+      ecoCode: ensureEcoCode(b.ecoCode),
+      notes: (b.notes || '').slice(0, 300),
+    };
+    if (typeof b.eloDelta === 'number' && Number.isFinite(b.eloDelta)) {
+      boardDoc.eloDelta = Math.max(
+        -150,
+        Math.min(150, Math.round(b.eloDelta * 10) / 10)
+      );
+    }
+    return boardDoc;
+  });
+
+  const payload: Record<string, unknown> = {
+    ownerId: uid,
+    season: clean.season.slice(0, 20) || '2025-2026',
+    competition: clean.competition.slice(0, 120) || 'Interclubs Nationale',
+    division: clean.division.slice(0, 40) || 'Nationale 3',
+    round: Math.max(1, Math.min(30, Math.round(clean.round))),
+    datePlayed: ensureIsoDate(clean.datePlayed),
+    location: clean.location.slice(0, 100) || 'France',
+    isHome: Boolean(clean.isHome),
+    myClubName: clean.myClubName.slice(0, 80) || 'Mon Club',
+    myTeamName: clean.myTeamName.slice(0, 80) || 'Équipe 1',
+    opponentClubName: clean.opponentClubName.slice(0, 80) || 'Club Adverse',
+    opponentTeamName: clean.opponentTeamName.slice(0, 80) || 'Équipe Adverse',
+    timeControl: clean.timeControl,
+    boardCount: serializedBoards.length,
+    scoringRule: clean.scoringRule,
+    myScore: Math.max(0, Math.min(16, Math.round(clean.myScore * 10) / 10)),
+    opponentScore: Math.max(
+      0,
+      Math.min(16, Math.round(clean.opponentScore * 10) / 10)
+    ),
+    matchPoints: Math.max(0, Math.min(10, Math.round(clean.matchPoints))),
+    manualScoreOverride: Boolean(clean.manualScoreOverride),
+    status: clean.status,
+    boards: serializedBoards,
+    notes: (clean.notes || '').slice(0, 1000),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (!isUpdate) {
+    payload.createdAt = serverTimestamp();
+  }
+  return payload;
+}
+
 function deserializeProfile(uid: string, data: Record<string, unknown>): PlayerProfile {
   const raw2fa = data.twoFactorAuth as Record<string, unknown> | undefined;
   return {
@@ -522,6 +597,59 @@ function deserializeMonthlyRating(
   };
 }
 
+function deserializeInterclubMatch(
+  id: string,
+  data: Record<string, unknown>
+): InterclubMatch {
+  const rawBoards = Array.isArray(data.boards) ? data.boards : [];
+  const boards: InterclubBoard[] = rawBoards.map((raw, idx) => {
+    const b = (raw || {}) as Record<string, unknown>;
+    const myPtRaw = Number(b.myBoardPoints);
+    const oppPtRaw = Number(b.opponentBoardPoints);
+    return {
+      boardNumber: Number(b.boardNumber) || idx + 1,
+      myColor: (b.myColor as PlayerColor) || ((idx + 1) % 2 === 1 ? 'White' : 'Black'),
+      myPlayerName: String(b.myPlayerName || `Échiquier ${idx + 1}`),
+      myPlayerElo: Number(b.myPlayerElo) || 0,
+      isMe: Boolean(b.isMe),
+      opponentName: String(b.opponentName || 'Adversaire'),
+      opponentElo: Number(b.opponentElo) || 0,
+      result: (b.result as InterclubBoardResult) || '*',
+      myBoardPoints: myPtRaw === 1 ? 1 : myPtRaw === 0.5 ? 0.5 : 0,
+      opponentBoardPoints: oppPtRaw === 1 ? 1 : oppPtRaw === 0.5 ? 0.5 : 0,
+      eloDelta: typeof b.eloDelta === 'number' ? b.eloDelta : undefined,
+      ecoCode: String(b.ecoCode ?? ''),
+      notes: String(b.notes ?? ''),
+    };
+  });
+
+  return {
+    id,
+    ownerId: String(data.ownerId || 'default_player'),
+    season: String(data.season || '2025-2026'),
+    competition: String(data.competition || 'Interclubs Nationale'),
+    division: String(data.division || 'Nationale 3'),
+    round: Number(data.round) || 1,
+    datePlayed: String(data.datePlayed || new Date().toISOString().slice(0, 10)),
+    location: String(data.location || 'France'),
+    isHome: Boolean(data.isHome),
+    myClubName: String(data.myClubName || 'Mon Club'),
+    myTeamName: String(data.myTeamName || 'Équipe 1'),
+    opponentClubName: String(data.opponentClubName || 'Club Adverse'),
+    opponentTeamName: String(data.opponentTeamName || 'Équipe Adverse'),
+    timeControl: (data.timeControl as TimeControlCategory) || 'Standard',
+    boardCount: Number(data.boardCount) || boards.length || 8,
+    scoringRule: (data.scoringRule as InterclubScoringRule) || 'ffe_3_2_1',
+    myScore: Number(data.myScore) || 0,
+    opponentScore: Number(data.opponentScore) || 0,
+    matchPoints: Number(data.matchPoints) || 0,
+    manualScoreOverride: Boolean(data.manualScoreOverride),
+    status: (data.status as InterclubMatchStatus) || 'completed',
+    boards,
+    notes: String(data.notes ?? ''),
+  };
+}
+
 export async function fetchPlayerProfileFromFirestore(
   uid: string
 ): Promise<PlayerProfile | null> {
@@ -613,7 +741,7 @@ export async function syncFideLedgerToFirestore(
   writesCount: number;
 }> {
   // 1. S'assurer qu'on connaît l'état réel sur Firestore si knownSets est vide
-  const [profSnap, oppSnap, tourneySnap, gameSnap, ratingSnap] =
+  const [profSnap, oppSnap, tourneySnap, gameSnap, ratingSnap, interclubSnap] =
     await Promise.all([
       getDoc(doc(db, 'players', uid)).catch((err) =>
         handleFirestoreError(err, OperationType.GET, `players/${uid}`)
@@ -632,6 +760,11 @@ export async function syncFideLedgerToFirestore(
       ).catch((err) =>
         handleFirestoreError(err, OperationType.LIST, 'ratingHistory')
       ),
+      getDocs(
+        query(collection(db, 'interclubMatches'), where('ownerId', '==', uid))
+      ).catch((err) =>
+        handleFirestoreError(err, OperationType.LIST, 'interclubMatches')
+      ),
     ]);
 
   knownSets.fideProfileExists = profSnap.exists();
@@ -644,6 +777,12 @@ export async function syncFideLedgerToFirestore(
   );
   knownSets.games = new Set(gameSnap.docs.map((d) => d.id));
   knownSets.ratingHistory = new Set(ratingSnap.docs.map((d) => d.id));
+  knownSets.interclubMatches = new Set(interclubSnap.docs.map((d) => d.id));
+  knownSets.archivedInterclubMatches = new Set(
+    interclubSnap.docs
+      .filter((d) => d.data().status === 'archived')
+      .map((d) => d.id)
+  );
 
   const oppIdMap = new Map<string, string>();
   const normalizedOpps: OpponentPlayer[] = nextDb.opponents.map((o, idx) => {
@@ -689,6 +828,14 @@ export async function syncFideLedgerToFirestore(
     })
   );
 
+  const normalizedInterclubs: InterclubMatch[] = (
+    nextDb.interclubMatches || []
+  ).map((m, idx) => ({
+    ...m,
+    id: sanitizeFirestoreDocId(m.id, `ic_${idx}`),
+    ownerId: uid,
+  }));
+
   const prevOppMap = new Map((prevDb?.opponents || []).map((o) => [o.id, o]));
   const prevTournMap = new Map(
     (prevDb?.tournaments || []).map((t) => [t.id, t])
@@ -697,8 +844,11 @@ export async function syncFideLedgerToFirestore(
   const prevRatingMap = new Map(
     (prevDb?.ratingHistory || []).map((r) => [r.id, r])
   );
+  const prevInterclubMap = new Map(
+    (prevDb?.interclubMatches || []).map((m) => [m.id, m])
+  );
 
-  // Phase 1 : Profil + Opponents + Tournaments + RatingHistory (créations & updates)
+  // Phase 1 : Profil + Opponents + Tournaments + RatingHistory + InterclubMatches (créations & updates)
   const stage1Ops: BatchOp[] = [];
 
   const profileChanged =
@@ -760,6 +910,22 @@ export async function syncFideLedgerToFirestore(
     }
   }
 
+  for (const m of normalizedInterclubs) {
+    const exists = knownSets.interclubMatches.has(m.id);
+    if (exists && knownSets.archivedInterclubMatches.has(m.id)) {
+      continue;
+    }
+    const prev = prevInterclubMap.get(m.id);
+    if (!exists || !prev || stableCompareJson(prev) !== stableCompareJson(m)) {
+      stage1Ops.push({
+        type: exists ? 'update' : 'set',
+        path: 'interclubMatches',
+        docId: m.id,
+        data: serializeInterclubMatchForFirestore(uid, m, exists),
+      });
+    }
+  }
+
   // Phase 2 : Games (créations, updates, et suppressions de games)
   const stage2Ops: BatchOp[] = [];
   const nextGameIds = new Set(normalizedGames.map((g) => g.id));
@@ -791,7 +957,7 @@ export async function syncFideLedgerToFirestore(
     }
   }
 
-  // Phase 3 : Suppressions de Tournaments / Opponents / RatingHistory (après Games)
+  // Phase 3 : Suppressions de Tournaments / Opponents / RatingHistory / InterclubMatches (après Games)
   const stage3Ops: BatchOp[] = [];
   const nextTourneyIds = new Set(normalizedTournaments.map((t) => t.id));
   for (const existingTId of knownSets.tournaments) {
@@ -823,6 +989,16 @@ export async function syncFideLedgerToFirestore(
       });
     }
   }
+  const nextInterclubIds = new Set(normalizedInterclubs.map((m) => m.id));
+  for (const existingIcId of knownSets.interclubMatches) {
+    if (!nextInterclubIds.has(existingIcId)) {
+      stage3Ops.push({
+        type: 'delete',
+        path: 'interclubMatches',
+        docId: existingIcId,
+      });
+    }
+  }
 
   let totalWrites = 0;
   totalWrites += await commitBatchedOps(stage1Ops);
@@ -838,6 +1014,7 @@ export async function syncFideLedgerToFirestore(
     tournaments: normalizedTournaments,
     games: normalizedGames,
     ratingHistory: normalizedRatings,
+    interclubMatches: normalizedInterclubs,
   };
 
   return { syncedDb, writesCount: totalWrites };
@@ -1024,7 +1201,7 @@ export async function syncFriendlyLedgerToFirestore(
 }
 
 /**
- * Abonnements temps réel Firestore (`onSnapshot`) sur les 8 collections (Base FIDE + Base Amicale).
+ * Abonnements temps réel Firestore (`onSnapshot`) sur les 9 collections (Base FIDE + Interclub + Base Amicale).
  */
 export function subscribeToUserLedgers(
   uid: string,
@@ -1035,6 +1212,7 @@ export function subscribeToUserLedgers(
     onTournaments: (tournaments: Tournament[]) => void;
     onGames: (games: FideGame[]) => void;
     onRatingHistory: (records: MonthlyRatingRecord[]) => void;
+    onInterclubMatches: (matches: InterclubMatch[]) => void;
     onFriendlyOpponents: (opponents: OpponentPlayer[]) => void;
     onFriendlyTournaments: (tournaments: Tournament[]) => void;
     onFriendlyGames: (games: FideGame[]) => void;
@@ -1130,6 +1308,24 @@ export function subscribeToUserLedgers(
     (err) => wrapError(err, OperationType.LIST, 'ratingHistory')
   );
 
+  const unsubInterclubMatches = onSnapshot(
+    query(collection(db, 'interclubMatches'), where('ownerId', '==', uid)),
+    (snap) => {
+      knownSets.interclubMatches = new Set(snap.docs.map((d) => d.id));
+      knownSets.archivedInterclubMatches = new Set(
+        snap.docs
+          .filter((d) => d.data().status === 'archived')
+          .map((d) => d.id)
+      );
+      callbacks.onInterclubMatches(
+        snap.docs.map((d) =>
+          deserializeInterclubMatch(d.id, d.data() as Record<string, unknown>)
+        )
+      );
+    },
+    (err) => wrapError(err, OperationType.LIST, 'interclubMatches')
+  );
+
   const unsubFriendlyOpponents = onSnapshot(
     query(collection(db, 'friendlyOpponents'), where('ownerId', '==', uid)),
     (snap) => {
@@ -1180,6 +1376,7 @@ export function subscribeToUserLedgers(
     unsubTournaments();
     unsubGames();
     unsubRatings();
+    unsubInterclubMatches();
     unsubFriendlyOpponents();
     unsubFriendlyTournaments();
     unsubFriendlyGames();

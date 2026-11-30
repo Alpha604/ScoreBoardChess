@@ -4,10 +4,10 @@
 
 1. **Default-Deny Catch-All**: Every path not explicitly matched is unconditionally denied (`allow read, write: if false;`).
 2. **Verified Identity**: Every read and write operation requires an authenticated user with a verified email (`request.auth != null && request.auth.token.email_verified == true`).
-3. **Path Variable Hardening**: Document IDs (`userId`, `tournamentId`, `gameId`, `opponentId`, `ratingId`) on single-document operations (`get`, `create`, `update`, `delete`) must satisfy `isValidId(id)` (`1..128` chars matching `^[a-zA-Z0-9_\-]+$`).
-4. **Strict Schema & Key Allowlisting**: Every `create` and `update` must pass `isValid[Entity](incoming())`, which enforces exact required/allowed keys via `hasAll` and `hasOnly`, strict data types, mandatory string `.size()` limits, bounded arrays (`pausedFields.size() <= 20`), and regex patterns synced verbatim with `firebase-blueprint.json`.
+3. **Path Variable Hardening**: Document IDs (`userId`, `tournamentId`, `gameId`, `opponentId`, `ratingId`, `matchId`) on single-document operations (`get`, `create`, `update`, `delete`) must satisfy `isValidId(id)` (`1..128` chars matching `^[a-zA-Z0-9_\-]+$`).
+4. **Strict Schema & Key Allowlisting**: Every `create` and `update` must pass `isValid[Entity](incoming())`, which enforces exact required/allowed keys via `hasAll` and `hasOnly`, strict data types, mandatory string `.size()` limits, bounded arrays (`pausedFields.size() <= 20`, `boards.size() >= 1 && boards.size() <= 16`), and regex patterns synced verbatim with `firebase-blueprint.json`.
 5. **Relational Integrity (Master Gate)**: A `FideGame` in `/games/{gameId}` or `/friendlyGames/{gameId}` with `tournamentId != 'free_game'` cannot be created or updated unless the referenced parent tournament exists (or is created atomically in the same batch via `existsAfter` / `getAfter`) and its `ownerId` equals `request.auth.uid`.
-6. **Terminal State Locking**: Once a `Tournament` (official or friendly) reaches `status == 'archived'`, subsequent updates to that document are blocked.
+6. **Terminal State Locking**: Once a `Tournament` (official or friendly) or `InterclubMatch` reaches `status == 'archived'`, subsequent updates to that document are blocked.
 7. **Temporal & Ownership Immutability**: On `create`, `createdAt == request.time && updatedAt == request.time`. On `update`, `createdAt == existing().createdAt && updatedAt == request.time` and `ownerId == existing().ownerId`.
 8. **Query Enforcement (`allow list`)**: Every `allow list` rule enforces `resource.data.ownerId == request.auth.uid` without `get()`/`exists()` calls. `/players/{userId}` forbids `list` completely (`allow list: if false;`).
 

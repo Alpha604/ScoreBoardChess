@@ -1,5 +1,6 @@
 import {
   FideGame,
+  InterclubMatch,
   MonthlyRatingRecord,
   OpponentPlayer,
   PlayerProfile,
@@ -10,6 +11,7 @@ import {
   FREE_GAME_TOURNAMENT_ID,
   FREE_GAME_TOURNAMENT_NAME,
   hasQuestionMarkInName,
+  sanitizeInterclubMatchPayload,
   stripQuestionMarkFromName,
 } from '../utils/fideValidation';
 
@@ -38,6 +40,7 @@ export interface FideLedgerDatabase {
   tournaments: Tournament[];
   games: FideGame[];
   ratingHistory: MonthlyRatingRecord[];
+  interclubMatches?: InterclubMatch[];
 }
 
 export interface FriendlyLedgerDatabase {
@@ -62,7 +65,7 @@ export interface DeletedVaultItem {
   id: string;
   deletedAt: string;
   ledger: 'fide' | 'friendly';
-  itemType: 'tournament' | 'game' | 'opponent' | 'rating';
+  itemType: 'tournament' | 'game' | 'opponent' | 'rating' | 'interclub';
   label: string;
   details: string;
   data: unknown;
@@ -127,6 +130,7 @@ export function createEmptyDatabase(uid = 'default_player'): FideLedgerDatabase 
     tournaments: [],
     games: [],
     ratingHistory: [],
+    interclubMatches: [],
   };
 }
 
@@ -548,6 +552,37 @@ export function normalizeDatabasePayload(raw: unknown): FideLedgerDatabase {
       })
     : [];
 
+  const interclubMatches: InterclubMatch[] = Array.isArray(
+    payload.interclubMatches
+  )
+    ? payload.interclubMatches.map((m: Partial<InterclubMatch>, idx: number) => ({
+        id: m.id || `ic_${idx + 1}`,
+        ...sanitizeInterclubMatchPayload(ownerUid, {
+          season: m.season || '',
+          competition: m.competition || 'Interclubs',
+          division: m.division || 'Nationale 3',
+          round: Number(m.round) || 1,
+          datePlayed: m.datePlayed || new Date().toISOString().slice(0, 10),
+          location: m.location || 'France',
+          isHome: Boolean(m.isHome),
+          myClubName: m.myClubName || profile.club || 'Mon Club',
+          myTeamName: m.myTeamName || 'Équipe 1',
+          opponentClubName: m.opponentClubName || 'Club Adverse',
+          opponentTeamName: m.opponentTeamName || 'Équipe Adverse',
+          timeControl: m.timeControl || 'Standard',
+          boardCount: Number(m.boardCount) || (m.boards?.length || 8),
+          scoringRule: m.scoringRule || 'ffe_3_2_1',
+          myScore: Number(m.myScore) || 0,
+          opponentScore: Number(m.opponentScore) || 0,
+          matchPoints: Number(m.matchPoints) || 0,
+          manualScoreOverride: Boolean(m.manualScoreOverride),
+          status: m.status || 'completed',
+          boards: Array.isArray(m.boards) ? m.boards : [],
+          notes: m.notes || '',
+        }),
+      }))
+    : [];
+
   return {
     version: typeof payload.version === 'number' ? payload.version : 1,
     updatedAt:
@@ -559,6 +594,7 @@ export function normalizeDatabasePayload(raw: unknown): FideLedgerDatabase {
     tournaments,
     games,
     ratingHistory,
+    interclubMatches,
   };
 }
 
@@ -795,6 +831,18 @@ export function getLocalSnapshots(): LocalSnapshotItem[] {
   }
 }
 
+function formatSnapshotSummary(
+  ledger: 'fide' | 'friendly',
+  payload: FideLedgerDatabase | FriendlyLedgerDatabase
+): string {
+  const icCount =
+    ledger === 'fide'
+      ? (payload as FideLedgerDatabase).interclubMatches?.length || 0
+      : 0;
+  const icPart = icCount > 0 ? ` · ${icCount} interclub(s)` : '';
+  return `${payload.tournaments.length} tournoi(s) · ${payload.games.length} partie(s) · ${payload.opponents.length} joueur(s)${icPart}`;
+}
+
 export function createLocalSnapshot(
   ledger: 'fide' | 'friendly',
   reason: string,
@@ -802,7 +850,7 @@ export function createLocalSnapshot(
 ): LocalSnapshotItem[] {
   try {
     const current = getLocalSnapshots();
-    const summary = `${payload.tournaments.length} tournoi(s) · ${payload.games.length} partie(s) · ${payload.opponents.length} joueur(s)`;
+    const summary = formatSnapshotSummary(ledger, payload);
     const snap: LocalSnapshotItem = {
       id: `snap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       createdAt: new Date().toISOString(),
@@ -826,17 +874,22 @@ export function createAutoSnapshotIfSignificant(
   force = false
 ): LocalSnapshotItem[] {
   const current = getLocalSnapshots();
+  const icCount =
+    ledger === 'fide'
+      ? (payload as FideLedgerDatabase).interclubMatches?.length || 0
+      : 0;
   const hasAnyData =
     payload.tournaments.length > 0 ||
     payload.games.length > 0 ||
-    payload.opponents.length > 0;
+    payload.opponents.length > 0 ||
+    icCount > 0;
   if (!hasAnyData) return current;
 
   const latestForLedger = current.find((s) => s.ledger === ledger);
   if (!force && latestForLedger) {
     const elapsedMs =
       Date.now() - new Date(latestForLedger.createdAt).getTime();
-    const currentSummary = `${payload.tournaments.length} tournoi(s) · ${payload.games.length} partie(s) · ${payload.opponents.length} joueur(s)`;
+    const currentSummary = formatSnapshotSummary(ledger, payload);
     if (
       elapsedMs < 5 * 60 * 1000 &&
       latestForLedger.summary === currentSummary
@@ -873,15 +926,19 @@ export function detectSuspiciousFideDataDrop(
   prev: FideLedgerDatabase,
   next: FideLedgerDatabase
 ): DataDropCheckResult {
+  const prevInterclubs = prev.interclubMatches?.length || 0;
+  const nextInterclubs = next.interclubMatches?.length || 0;
   const lostTournaments = prev.tournaments.length - next.tournaments.length;
   const lostGames = prev.games.length - next.games.length;
   const lostRatings = prev.ratingHistory.length - next.ratingHistory.length;
+  const lostInterclubs = prevInterclubs - nextInterclubs;
 
   const wipeTournaments =
     prev.tournaments.length >= 2 && next.tournaments.length === 0;
   const wipeGames = prev.games.length >= 3 && next.games.length === 0;
   const wipeRatings =
     prev.ratingHistory.length >= 2 && next.ratingHistory.length === 0;
+  const wipeInterclubs = prevInterclubs >= 2 && nextInterclubs === 0;
   const massLossTournaments =
     prev.tournaments.length >= 4 &&
     lostTournaments >= Math.ceil(prev.tournaments.length * 0.5);
@@ -892,14 +949,15 @@ export function detectSuspiciousFideDataDrop(
     wipeTournaments ||
     wipeGames ||
     wipeRatings ||
+    wipeInterclubs ||
     massLossTournaments ||
     massLossGames;
 
   return {
     isSuspicious,
     reason:
-      wipeGames || wipeTournaments
-        ? 'Cette opération supprimerait la quasi-totalité de vos tournois ou parties classées.'
+      wipeGames || wipeTournaments || wipeInterclubs
+        ? 'Cette opération supprimerait la quasi-totalité de vos tournois, matchs Interclubs ou parties classées.'
         : 'Une baisse importante et inhabituelle du nombre de données a été détectée avant sauvegarde.',
     details: [
       {
@@ -914,14 +972,21 @@ export function detectSuspiciousFideDataDrop(
         label: 'Relevés mensuels',
         value: `${prev.ratingHistory.length} → ${next.ratingHistory.length}`,
       },
-      ...(lostRatings > 0 || lostGames > 0 || lostTournaments > 0
+      {
+        label: 'Matchs Interclub',
+        value: `${prevInterclubs} → ${nextInterclubs}`,
+      },
+      ...(lostRatings > 0 || lostGames > 0 || lostTournaments > 0 || lostInterclubs > 0
         ? [
             {
               label: 'Éléments retirés',
               value: `${Math.max(0, lostTournaments)} tournoi(s), ${Math.max(
                 0,
                 lostGames
-              )} partie(s), ${Math.max(0, lostRatings)} mois`,
+              )} partie(s), ${Math.max(0, lostRatings)} mois, ${Math.max(
+                0,
+                lostInterclubs
+              )} interclub(s)`,
             },
           ]
         : []),
@@ -1094,10 +1159,16 @@ export function mergeFideDatabases(
     (r) => !existingRPeriods.has(r.period)
   );
 
+  const currentInterclubs = current.interclubMatches || [];
+  const incomingInterclubs = incoming.interclubMatches || [];
+  const existingIcIds = new Set(currentInterclubs.map((m) => m.id));
+  const addedIc = incomingInterclubs.filter((m) => !existingIcIds.has(m.id));
+
   const hasCurrentCustomProfile =
     current.tournaments.length > 0 ||
     current.games.length > 0 ||
-    current.ratingHistory.length > 0;
+    current.ratingHistory.length > 0 ||
+    currentInterclubs.length > 0;
 
   return {
     merged: {
@@ -1118,6 +1189,7 @@ export function mergeFideDatabases(
       games: [...current.games, ...addedG],
       opponents: deduplicateOpponents([...current.opponents, ...addedO]),
       ratingHistory: [...current.ratingHistory, ...addedR],
+      interclubMatches: [...currentInterclubs, ...addedIc],
     },
     addedCounts: {
       tournaments: addedT.length,

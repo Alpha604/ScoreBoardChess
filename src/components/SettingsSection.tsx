@@ -626,11 +626,17 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#222A36] bg-[#0D1015] border border-[#222A36] rounded-xl overflow-hidden font-mono text-center">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-[#222A36] bg-[#0D1015] border border-[#222A36] rounded-xl overflow-hidden font-mono text-center">
             <div className="p-3">
               <div className="text-[11px] font-sans text-[#64748B]">Tournois</div>
               <div className="text-lg font-bold text-[#F1F5F9] mt-0.5 tabular-nums">
                 {fideDb.tournaments.length}
+              </div>
+            </div>
+            <div className="p-3">
+              <div className="text-[11px] font-sans text-[#64748B]">Interclubs</div>
+              <div className="text-lg font-bold text-[#E5A93C] mt-0.5 tabular-nums">
+                {fideDb.interclubMatches?.length || 0}
               </div>
             </div>
             <div className="p-3">
@@ -651,7 +657,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                 {fideDb.ratingHistory.length}
               </div>
             </div>
-            <div className="p-3 col-span-2 sm:col-span-1">
+            <div className="p-3">
               <div className="text-[11px] font-sans text-[#64748B]">Syncs</div>
               <div className="text-xs font-bold text-emerald-400 mt-1.5 tabular-nums">
                 {fideStatus.readsCount}L · {fideStatus.writesCount}E
@@ -907,6 +913,8 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                   ? 'Partie'
                   : item.itemType === 'opponent'
                   ? 'Joueur'
+                  : item.itemType === 'interclub'
+                  ? 'Interclub'
                   : 'Relevé Elo';
 
               return (

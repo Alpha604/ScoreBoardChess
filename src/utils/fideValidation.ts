@@ -3,6 +3,11 @@ import {
   FideTitle,
   GameResult,
   GameTermination,
+  InterclubBoard,
+  InterclubBoardResult,
+  InterclubMatch,
+  InterclubMatchStatus,
+  InterclubScoringRule,
   MonthlyRatingRecord,
   OpponentPlayer,
   PlayerColor,
@@ -593,5 +598,257 @@ export function sanitizeMonthlyRatingPayload(
       clampNumber(Number(input.fideRankNational), 0, 1000000, 0)
     ),
     notes: sanitizeString(input.notes, 400, ''),
+  };
+}
+
+const VALID_BOARD_RESULTS: InterclubBoardResult[] = [
+  '1-0',
+  '0-1',
+  '1/2-1/2',
+  '1F-0',
+  '0-1F',
+  '*',
+];
+const VALID_INTERCLUB_SCORING: InterclubScoringRule[] = [
+  'ffe_3_2_1',
+  'match_2_1_0',
+];
+const VALID_INTERCLUB_STATUS: InterclubMatchStatus[] = [
+  'upcoming',
+  'completed',
+  'archived',
+];
+
+export function getInterclubBoardPointsFromResult(
+  result: InterclubBoardResult
+): { myBoardPoints: 0 | 0.5 | 1; opponentBoardPoints: 0 | 0.5 | 1 } {
+  switch (result) {
+    case '1-0':
+    case '1F-0':
+      return { myBoardPoints: 1, opponentBoardPoints: 0 };
+    case '0-1':
+    case '0-1F':
+      return { myBoardPoints: 0, opponentBoardPoints: 1 };
+    case '1/2-1/2':
+      return { myBoardPoints: 0.5, opponentBoardPoints: 0.5 };
+    case '*':
+    default:
+      return { myBoardPoints: 0, opponentBoardPoints: 0 };
+  }
+}
+
+export function computeInterclubMatchSummary(
+  boards: InterclubBoard[],
+  scoringRule: InterclubScoringRule,
+  status: InterclubMatchStatus
+): {
+  myScore: number;
+  opponentScore: number;
+  matchPoints: number;
+  playedBoardsCount: number;
+  myAvgElo: number;
+  oppAvgElo: number;
+} {
+  const played = boards.filter((b) => b.result !== '*');
+  const myScore =
+    Math.round(boards.reduce((acc, b) => acc + b.myBoardPoints, 0) * 10) / 10;
+  const opponentScore =
+    Math.round(boards.reduce((acc, b) => acc + b.opponentBoardPoints, 0) * 10) /
+    10;
+
+  let matchPoints = 0;
+  if (status !== 'upcoming' && played.length > 0) {
+    if (scoringRule === 'ffe_3_2_1') {
+      matchPoints = myScore > opponentScore ? 3 : myScore === opponentScore ? 2 : 1;
+    } else {
+      matchPoints = myScore > opponentScore ? 2 : myScore === opponentScore ? 1 : 0;
+    }
+  }
+
+  const myRated = boards.filter((b) => Number(b.myPlayerElo) > 0);
+  const oppRated = boards.filter((b) => Number(b.opponentElo) > 0);
+  const myAvgElo =
+    myRated.length > 0
+      ? Math.round(
+          myRated.reduce((acc, b) => acc + Number(b.myPlayerElo), 0) /
+            myRated.length
+        )
+      : 0;
+  const oppAvgElo =
+    oppRated.length > 0
+      ? Math.round(
+          oppRated.reduce((acc, b) => acc + Number(b.opponentElo), 0) /
+            oppRated.length
+        )
+      : 0;
+
+  return {
+    myScore,
+    opponentScore,
+    matchPoints,
+    playedBoardsCount: played.length,
+    myAvgElo,
+    oppAvgElo,
+  };
+}
+
+export function sanitizeInterclubBoard(
+  board: Partial<InterclubBoard>,
+  fallbackIndex = 0
+): InterclubBoard {
+  const boardNumber = Math.round(
+    clampNumber(Number(board.boardNumber), 1, 16, fallbackIndex + 1)
+  );
+  const myColor: PlayerColor = VALID_COLORS.includes(board.myColor as PlayerColor)
+    ? (board.myColor as PlayerColor)
+    : boardNumber % 2 === 1
+    ? 'White'
+    : 'Black';
+  const result: InterclubBoardResult = VALID_BOARD_RESULTS.includes(
+    board.result as InterclubBoardResult
+  )
+    ? (board.result as InterclubBoardResult)
+    : '*';
+  const pts = getInterclubBoardPointsFromResult(result);
+  const myPlayerElo =
+    Number(board.myPlayerElo) > 0
+      ? Math.round(clampNumber(Number(board.myPlayerElo), 400, 3500, 0))
+      : 0;
+  const opponentElo =
+    Number(board.opponentElo) > 0
+      ? Math.round(clampNumber(Number(board.opponentElo), 400, 3500, 0))
+      : 0;
+
+  const rawEco = (board.ecoCode || '').trim().toUpperCase().slice(0, 6);
+  const ecoCode = /^([A-E][0-9]{2}[A-Z0-9]{0,3})?$/.test(rawEco) ? rawEco : '';
+
+  const rawDelta = board.eloDelta;
+  const eloDelta =
+    rawDelta !== undefined &&
+    rawDelta !== null &&
+    String(rawDelta).trim() !== '' &&
+    Number.isFinite(Number(rawDelta))
+      ? Math.round(clampNumber(Number(rawDelta), -150, 150, 0) * 10) / 10
+      : undefined;
+
+  return {
+    boardNumber,
+    myColor,
+    myPlayerName: sanitizeString(
+      board.myPlayerName,
+      80,
+      `Échiquier ${boardNumber}`
+    ),
+    myPlayerElo,
+    isMe: Boolean(board.isMe),
+    opponentName: sanitizeString(board.opponentName, 80, 'Adversaire'),
+    opponentElo,
+    result,
+    myBoardPoints: pts.myBoardPoints,
+    opponentBoardPoints: pts.opponentBoardPoints,
+    eloDelta,
+    ecoCode,
+    notes: sanitizeString(board.notes, 300, ''),
+  };
+}
+
+export function sanitizeInterclubMatchPayload(
+  ownerId: string,
+  input: Omit<InterclubMatch, 'id' | 'ownerId'>
+): Omit<InterclubMatch, 'id'> {
+  const today = new Date().toISOString().slice(0, 10);
+  const datePlayed = /^\d{4}-\d{2}-\d{2}$/.test(input.datePlayed || '')
+    ? input.datePlayed
+    : today;
+
+  const year = Number(datePlayed.slice(0, 4)) || new Date().getFullYear();
+  const month = Number(datePlayed.slice(5, 7)) || 9;
+  const defaultSeason =
+    month >= 9 ? `${year}-${year + 1}` : `${year - 1}-${year}`;
+
+  const tc: TimeControlCategory = VALID_TIME_CONTROLS.includes(input.timeControl)
+    ? input.timeControl
+    : 'Standard';
+  const scoringRule: InterclubScoringRule = VALID_INTERCLUB_SCORING.includes(
+    input.scoringRule
+  )
+    ? input.scoringRule
+    : 'ffe_3_2_1';
+  const status: InterclubMatchStatus = VALID_INTERCLUB_STATUS.includes(
+    input.status
+  )
+    ? input.status
+    : 'completed';
+
+  const rawBoards = Array.isArray(input.boards) ? input.boards : [];
+  const requestedCount = Math.round(
+    clampNumber(Number(input.boardCount), 1, 16, rawBoards.length || 8)
+  );
+
+  const normalizedBoards: InterclubBoard[] = [];
+  for (let i = 0; i < requestedCount; i++) {
+    const existing = rawBoards[i];
+    normalizedBoards.push(
+      sanitizeInterclubBoard(
+        existing
+          ? { ...existing, boardNumber: i + 1 }
+          : {
+              boardNumber: i + 1,
+              myColor: (i + 1) % 2 === 1 ? 'White' : 'Black',
+              result: '*',
+            },
+        i
+      )
+    );
+  }
+
+  const computed = computeInterclubMatchSummary(
+    normalizedBoards,
+    scoringRule,
+    status
+  );
+  const manualScoreOverride = Boolean(input.manualScoreOverride);
+
+  const myScore = manualScoreOverride
+    ? Math.round(clampNumber(Number(input.myScore), 0, 16, computed.myScore) * 10) /
+      10
+    : computed.myScore;
+  const opponentScore = manualScoreOverride
+    ? Math.round(
+        clampNumber(Number(input.opponentScore), 0, 16, computed.opponentScore) *
+          10
+      ) / 10
+    : computed.opponentScore;
+  const matchPoints = manualScoreOverride
+    ? Math.round(clampNumber(Number(input.matchPoints), 0, 10, computed.matchPoints))
+    : computed.matchPoints;
+
+  return {
+    ownerId,
+    season: sanitizeString(input.season, 20, defaultSeason),
+    competition: sanitizeString(
+      input.competition,
+      120,
+      'Interclubs Nationale'
+    ),
+    division: sanitizeString(input.division, 40, 'Nationale 3'),
+    round: Math.round(clampNumber(Number(input.round), 1, 30, 1)),
+    datePlayed,
+    location: sanitizeString(input.location, 100, 'France'),
+    isHome: Boolean(input.isHome),
+    myClubName: sanitizeString(input.myClubName, 80, 'Mon Club'),
+    myTeamName: sanitizeString(input.myTeamName, 80, 'Équipe 1'),
+    opponentClubName: sanitizeString(input.opponentClubName, 80, 'Club Adverse'),
+    opponentTeamName: sanitizeString(input.opponentTeamName, 80, 'Équipe Adverse'),
+    timeControl: tc,
+    boardCount: normalizedBoards.length,
+    scoringRule,
+    myScore,
+    opponentScore,
+    matchPoints,
+    manualScoreOverride,
+    status,
+    boards: normalizedBoards,
+    notes: sanitizeString(input.notes, 1000, ''),
   };
 }

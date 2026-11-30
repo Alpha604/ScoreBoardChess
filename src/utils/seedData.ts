@@ -8,6 +8,7 @@ import {
   FREE_GAME_TOURNAMENT_ID,
   FREE_GAME_TOURNAMENT_NAME,
   sanitizeFideGamePayload,
+  sanitizeInterclubMatchPayload,
   sanitizeMonthlyRatingPayload,
   sanitizePlayerProfilePayload,
   sanitizeTournamentPayload,
@@ -528,6 +529,79 @@ export function buildSampleFideLedgerDatabase(
 
   const opponents = syncOpponentsWithGames(initialOpponents, games);
 
+  const interclubMatches = [
+    {
+      id: 'ic_n3_r1_2025',
+      ...sanitizeInterclubMatchPayload(uid, {
+        season: '2025-2026',
+        competition: 'Interclubs Nationale 3 · Groupe Hauts-de-France',
+        division: 'Nationale 3',
+        round: 1,
+        datePlayed: '2025-10-12',
+        location: 'Lille, FRA',
+        isHome: true,
+        myClubName: 'Lille Université Club Échecs',
+        myTeamName: 'Lille UCE 1',
+        opponentClubName: 'Échiquier Dunkerquois',
+        opponentTeamName: 'Dunkerque 2',
+        timeControl: 'Standard',
+        boardCount: 8,
+        scoringRule: 'ffe_3_2_1',
+        myScore: 5,
+        opponentScore: 3,
+        matchPoints: 3,
+        manualScoreOverride: false,
+        status: 'completed',
+        notes: 'Belle victoire à domicile pour lancer la saison de Nationale 3.',
+        boards: [
+          { boardNumber: 1, myColor: 'White', myPlayerName: 'MARTIN, Hugo', myPlayerElo: 2145, isMe: false, opponentName: 'LEGRAND, Thomas', opponentElo: 2180, result: '1/2-1/2', myBoardPoints: 0.5, opponentBoardPoints: 0.5, ecoCode: 'C65', notes: 'Berlinoise solide' },
+          { boardNumber: 2, myColor: 'Black', myPlayerName: 'DUPUIS, Claire', myPlayerElo: 2010, isMe: false, opponentName: 'VANDEVELDE, Marc', opponentElo: 1990, result: '1-0', myBoardPoints: 1, opponentBoardPoints: 0, ecoCode: 'B12', notes: '' },
+          { boardNumber: 3, myColor: 'White', myPlayerName: 'ROUSSEAU, Lucas', myPlayerElo: 1945, isMe: false, opponentName: 'VERMEULEN, Piet', opponentElo: 1960, result: '0-1', myBoardPoints: 0, opponentBoardPoints: 1, ecoCode: 'D37', notes: '' },
+          { boardNumber: 4, myColor: 'Black', myPlayerName: 'LEFÈVRE, Roméo', myPlayerElo: 1868, isMe: true, opponentName: 'DUBOIS, Quentin', opponentElo: 1795, result: '1-0', myBoardPoints: 1, opponentBoardPoints: 0, eloDelta: 7.9, ecoCode: 'B12', notes: 'Caro-Kann d’avance gagnée en finale' },
+          { boardNumber: 5, myColor: 'White', myPlayerName: 'MERCIER, Antoine', myPlayerElo: 1820, isMe: false, opponentName: 'DELATTRE, Paul', opponentElo: 1805, result: '1-0', myBoardPoints: 1, opponentBoardPoints: 0, ecoCode: 'C54', notes: '' },
+          { boardNumber: 6, myColor: 'Black', myPlayerName: 'GARNIER, Léa', myPlayerElo: 1775, isMe: false, opponentName: 'BÉCOURT, Julie', opponentElo: 1750, result: '1/2-1/2', myBoardPoints: 0.5, opponentBoardPoints: 0.5, ecoCode: 'E60', notes: '' },
+          { boardNumber: 7, myColor: 'White', myPlayerName: 'SIMON, Nathan', myPlayerElo: 1710, isMe: false, opponentName: 'CARON, Rémi', opponentElo: 1730, result: '0-1', myBoardPoints: 0, opponentBoardPoints: 1, ecoCode: 'A45', notes: '' },
+          { boardNumber: 8, myColor: 'Black', myPlayerName: 'BLANC, Enzo', myPlayerElo: 1650, isMe: false, opponentName: 'MASSON, Luc', opponentElo: 1615, result: '1-0', myBoardPoints: 1, opponentBoardPoints: 0, ecoCode: 'B22', notes: '' },
+        ],
+      }),
+    },
+    {
+      id: 'ic_n3_r2_2025',
+      ...sanitizeInterclubMatchPayload(uid, {
+        season: '2025-2026',
+        competition: 'Interclubs Nationale 3 · Groupe Hauts-de-France',
+        division: 'Nationale 3',
+        round: 2,
+        datePlayed: '2025-11-16',
+        location: 'Valenciennes, FRA',
+        isHome: false,
+        myClubName: 'Lille Université Club Échecs',
+        myTeamName: 'Lille UCE 1',
+        opponentClubName: 'Valenciennes Échecs',
+        opponentTeamName: 'Valenciennes 1',
+        timeControl: 'Standard',
+        boardCount: 8,
+        scoringRule: 'ffe_3_2_1',
+        myScore: 4,
+        opponentScore: 4,
+        matchPoints: 2,
+        manualScoreOverride: false,
+        status: 'completed',
+        notes: 'Match nul accroché à l’extérieur contre un prétendant à la montée.',
+        boards: [
+          { boardNumber: 1, myColor: 'Black', myPlayerName: 'MARTIN, Hugo', myPlayerElo: 2145, isMe: false, opponentName: 'MOREAU, Alexandre', opponentElo: 2095, result: '1-0', myBoardPoints: 1, opponentBoardPoints: 0, ecoCode: 'B18', notes: '' },
+          { boardNumber: 2, myColor: 'White', myPlayerName: 'DUPUIS, Claire', myPlayerElo: 2010, isMe: false, opponentName: 'FABRE, Nicolas', opponentElo: 2040, result: '1/2-1/2', myBoardPoints: 0.5, opponentBoardPoints: 0.5, ecoCode: 'D20', notes: '' },
+          { boardNumber: 3, myColor: 'Black', myPlayerName: 'ROUSSEAU, Lucas', myPlayerElo: 1945, isMe: false, opponentName: 'LÉVY, David', opponentElo: 1980, result: '0-1', myBoardPoints: 0, opponentBoardPoints: 1, ecoCode: 'C88', notes: '' },
+          { boardNumber: 4, myColor: 'White', myPlayerName: 'LEFÈVRE, Roméo', myPlayerElo: 1868, isMe: true, opponentName: 'BERTRAND, Camille', opponentElo: 1745, result: '1/2-1/2', myBoardPoints: 0.5, opponentBoardPoints: 0.5, eloDelta: -1.6, ecoCode: 'C54', notes: 'Finale égale malgré un pion de plus passager' },
+          { boardNumber: 5, myColor: 'Black', myPlayerName: 'MERCIER, Antoine', myPlayerElo: 1820, isMe: false, opponentName: 'GIRAUD, Thibault', opponentElo: 1835, result: '1-0', myBoardPoints: 1, opponentBoardPoints: 0, ecoCode: 'B90', notes: '' },
+          { boardNumber: 6, myColor: 'White', myPlayerName: 'GARNIER, Léa', myPlayerElo: 1775, isMe: false, opponentName: 'CHEVALIER, Paul', opponentElo: 1790, result: '0-1', myBoardPoints: 0, opponentBoardPoints: 1, ecoCode: 'D02', notes: '' },
+          { boardNumber: 7, myColor: 'Black', myPlayerName: 'SIMON, Nathan', myPlayerElo: 1710, isMe: false, opponentName: 'BARBIER, Julien', opponentElo: 1690, result: '1-0', myBoardPoints: 1, opponentBoardPoints: 0, ecoCode: 'B01', notes: '' },
+          { boardNumber: 8, myColor: 'White', myPlayerName: 'BLANC, Enzo', myPlayerElo: 1650, isMe: false, opponentName: 'PERRIN, Louis', opponentElo: 1675, result: '0-1', myBoardPoints: 0, opponentBoardPoints: 1, ecoCode: 'C42', notes: '' },
+        ],
+      }),
+    },
+  ];
+
   return {
     version: 1,
     updatedAt: new Date().toISOString(),
@@ -536,6 +610,7 @@ export function buildSampleFideLedgerDatabase(
     tournaments,
     games,
     ratingHistory,
+    interclubMatches,
   };
 }
 

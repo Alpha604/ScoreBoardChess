@@ -138,3 +138,50 @@ export interface MonthlyRatingRecord {
   fideRankNational: number;
   notes: string;
 }
+
+export type InterclubScoringRule = 'ffe_3_2_1' | 'match_2_1_0';
+export type InterclubBoardResult = '1-0' | '0-1' | '1/2-1/2' | '1F-0' | '0-1F' | '*';
+export type InterclubMatchStatus = 'upcoming' | 'completed' | 'archived';
+
+export interface InterclubBoard {
+  boardNumber: number;
+  myColor: PlayerColor;
+  myPlayerName: string;
+  myPlayerElo: number;
+  isMe: boolean;
+  opponentName: string;
+  opponentElo: number;
+  result: InterclubBoardResult;
+  myBoardPoints: 0 | 0.5 | 1;
+  opponentBoardPoints: 0 | 0.5 | 1;
+  eloDelta?: number;
+  ecoCode: string;
+  notes: string;
+}
+
+export interface InterclubMatch {
+  id: string;
+  ownerId: string;
+  season: string;
+  competition: string;
+  division: string;
+  round: number;
+  datePlayed: string; // YYYY-MM-DD
+  location: string;
+  isHome: boolean;
+  myClubName: string;
+  myTeamName: string;
+  opponentClubName: string;
+  opponentTeamName: string;
+  timeControl: TimeControlCategory;
+  boardCount: number;
+  scoringRule: InterclubScoringRule;
+  myScore: number;
+  opponentScore: number;
+  matchPoints: number;
+  manualScoreOverride: boolean;
+  status: InterclubMatchStatus;
+  boards: InterclubBoard[];
+  notes: string;
+}
+

@@ -702,6 +702,167 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "InterclubMatch": {
+      "title": "InterclubMatch",
+      "description": "Team match record (Interclubs / Coupe) with club vs club matchup, FFE match points, and board-by-board results.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "season": {
+          "type": "string",
+          "description": "Interclub season label (e.g. 2025-2026)",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "competition": {
+          "type": "string",
+          "description": "Team competition and group name",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "division": {
+          "type": "string",
+          "description": "Division label (Nationale 1-4, Regionale, Coupe...)",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "round": {
+          "type": "number",
+          "description": "Match round number"
+        },
+        "datePlayed": {
+          "type": "string",
+          "description": "Match date in YYYY-MM-DD format",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "location": {
+          "type": "string",
+          "description": "Match city or venue",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "isHome": {
+          "type": "boolean",
+          "description": "Whether the match was played at home"
+        },
+        "myClubName": {
+          "type": "string",
+          "description": "User's club name",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "myTeamName": {
+          "type": "string",
+          "description": "User's team name",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "opponentClubName": {
+          "type": "string",
+          "description": "Opposing club name",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "opponentTeamName": {
+          "type": "string",
+          "description": "Opposing team name",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "timeControl": {
+          "type": "string",
+          "description": "FIDE rating category",
+          "enum": ["Standard", "Rapid", "Blitz"],
+          "maxLength": 16
+        },
+        "boardCount": {
+          "type": "number",
+          "description": "Number of boards in the team match (1..16)"
+        },
+        "scoringRule": {
+          "type": "string",
+          "description": "Match points rule (ffe_3_2_1 or match_2_1_0)",
+          "enum": ["ffe_3_2_1", "match_2_1_0"],
+          "maxLength": 20
+        },
+        "myScore": {
+          "type": "number",
+          "description": "Total board points scored by user's team"
+        },
+        "opponentScore": {
+          "type": "number",
+          "description": "Total board points scored by opposing team"
+        },
+        "matchPoints": {
+          "type": "number",
+          "description": "FFE / league match points awarded"
+        },
+        "manualScoreOverride": {
+          "type": "boolean",
+          "description": "Whether match score or points were manually overridden"
+        },
+        "status": {
+          "type": "string",
+          "description": "Match status",
+          "enum": ["upcoming", "completed", "archived"],
+          "maxLength": 16
+        },
+        "boards": {
+          "type": "array",
+          "description": "Bounded list of 1 to 16 InterclubBoard entries"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Match report and captain notes",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": [
+        "ownerId",
+        "season",
+        "competition",
+        "division",
+        "round",
+        "datePlayed",
+        "location",
+        "isHome",
+        "myClubName",
+        "myTeamName",
+        "opponentClubName",
+        "opponentTeamName",
+        "timeControl",
+        "boardCount",
+        "scoringRule",
+        "myScore",
+        "opponentScore",
+        "matchPoints",
+        "manualScoreOverride",
+        "status",
+        "boards",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -724,6 +885,10 @@
     "/ratingHistory/{ratingId}": {
       "schema": "MonthlyRatingRecord",
       "description": "Stores monthly FIDE rating snapshots across Standard, Rapid, and Blitz."
+    },
+    "/interclubMatches/{matchId}": {
+      "schema": "InterclubMatch",
+      "description": "Stores team Interclub matches and board-by-board results owned by the user."
     },
     "/friendlyTournaments/{tournamentId}": {
       "schema": "Tournament",
