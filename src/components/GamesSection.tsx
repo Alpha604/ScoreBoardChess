@@ -491,13 +491,13 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
   };
 
   const inputClass =
-    'w-full px-3 py-2 text-xs bg-[#19202B] border border-[#2B3647] rounded-xl text-[#F1F4F8] placeholder-[#6C788B] focus:outline-none focus:border-emerald-500 transition-colors';
+    'w-full px-3 py-2 text-xs bg-[#090B0E] border border-[#242C3B] rounded-xl text-[#F3F5F8] placeholder-[#697588] focus:outline-none focus:border-[#D4A853] transition-colors';
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4 border-b border-[#232C3A] pb-4">
+      <div className="flex items-center justify-between gap-4 border-b border-[#202734] pb-4">
         <div>
-          <h1 className="font-display text-xl font-bold tracking-tight text-[#F1F4F8]">
+          <h1 className="font-display text-2xl sm:text-[26px] font-semibold tracking-tight text-[#F3F5F8]">
             {isFriendlyMode ? 'Parties Amicales' : 'Registre des Parties'}
           </h1>
           <p className="text-xs text-[#9BA7B8] mt-1">
@@ -525,14 +525,14 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
       </div>
 
       {/* Filtre par tournoi / parties libres */}
-      <div className="bg-[#131820] border border-[#232C3A] rounded-2xl p-5 space-y-4">
+      <div className="bg-[#11151C] border border-[#202734] rounded-2xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-[#9BA7B8]">
+          <div className="text-[11px] font-semibold text-[#9BA7B8]">
             Filtrer par cadre ou tournoi
           </div>
 
           <div className="relative w-full sm:w-72">
-            <Search className="w-4 h-4 text-[#6C788B] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#697588] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
@@ -582,19 +582,19 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
         </div>
 
         {/* Résumé */}
-        <div className="pt-3 border-t border-[#232C3A] flex flex-wrap items-center justify-between gap-4 text-xs text-[#9BA7B8]">
+        <div className="pt-3 border-t border-[#202734] flex flex-wrap items-center justify-between gap-4 text-xs text-[#9BA7B8]">
           <div>
             {selectedTournamentFilter === FREE_GAME_TOURNAMENT_ID ? (
               <span>
                 Sélection :{' '}
-                <strong className="text-[#F1F4F8]">
+                <strong className="text-[#F3F5F8]">
                   Parties libres (Hors tournoi)
                 </strong>
               </span>
             ) : activeTournament ? (
               <span>
                 Sélection :{' '}
-                <strong className="text-[#F1F4F8]">
+                <strong className="text-[#F3F5F8]">
                   {activeTournament.name}
                 </strong>{' '}
                 ({activeTournament.location})
@@ -607,7 +607,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
           <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums text-[#CBD5E1]">
             <span>
               Score :{' '}
-              <strong className="text-[#F1F4F8]">
+              <strong className="text-[#F3F5F8]">
                 {summary.score} / {summary.count}
               </strong>
             </span>
@@ -644,11 +644,11 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
       </div>
 
       {/* Tableau des Parties */}
-      <div className="bg-[#131820] border border-[#232C3A] rounded-2xl overflow-hidden">
+      <div className="bg-[#11151C] border border-[#202734] rounded-2xl overflow-hidden">
         {filteredGames.length === 0 ? (
           <div className="p-12 text-center space-y-4">
             <Swords className="w-8 h-8 text-emerald-400 mx-auto opacity-80" />
-            <p className="text-sm font-semibold text-[#F1F4F8]">
+            <p className="text-sm font-semibold text-[#F3F5F8]">
               Aucune partie enregistrée pour cette sélection.
             </p>
             <div className="flex justify-center">
@@ -668,7 +668,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
         ) : (
           <>
             {/* CARTES MOBILES (< 768px) */}
-            <div className="md:hidden divide-y divide-[#232C3A]">
+            <div className="md:hidden divide-y divide-[#202734]">
               {filteredGames.map((g) => {
                 const displayOppName = formatPlayerNameLastFirst(
                   g.opponentName,
@@ -686,7 +686,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                   <div
                     key={g.id}
                     onClick={() => onSetInspectedGame(g)}
-                    className="p-4 active:bg-[#19202B] cursor-pointer space-y-2.5 transition-colors"
+                    className="p-4 active:bg-[#171C26] cursor-pointer space-y-2.5 transition-colors"
                   >
                     <div className="flex items-start justify-between gap-2.5">
                       <div className="min-w-0 flex-1">
@@ -700,10 +700,10 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                               {g.opponentTitle}
                             </span>
                           )}
-                          <span className="font-semibold text-sm text-[#F1F4F8] truncate">
+                          <span className="font-semibold text-sm text-[#F3F5F8] truncate">
                             {displayOppName}
                           </span>
-                          <span className="px-1.5 py-0.5 rounded bg-[#19202B] border border-[#2B3647] font-mono text-[11px] font-bold text-[#CBD5E1]">
+                          <span className="px-1.5 py-0.5 rounded bg-[#171C26] border border-[#242C3B] font-mono text-[11px] font-bold text-[#CBD5E1]">
                             {displayOppElo}
                           </span>
                         </div>
@@ -737,8 +737,8 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                           <span
                             className={`w-2 h-2 rounded-xs border ${
                               g.playerColor === 'White'
-                                ? 'bg-[#F1F4F8] border-[#CBD5E1]'
-                                : 'bg-[#0B0E12] border-[#475569]'
+                                ? 'bg-[#F3F5F8] border-[#CBD5E1]'
+                                : 'bg-[#090B0E] border-[#475569]'
                             }`}
                           />
                           {g.playerColor === 'White' ? 'Blancs' : 'Noirs'}
@@ -759,7 +759,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                           <>
                             <span className="text-[#475569]">·</span>
                             {g.opponentEloUnknown || g.opponentElo <= 0 ? (
-                              <span className="text-[#6C788B]">—</span>
+                              <span className="text-[#697588]">—</span>
                             ) : (
                               <span
                                 className={`font-bold ${
@@ -811,7 +811,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#232C3A] bg-[#19202B]/70 text-[11px] font-bold uppercase tracking-wider text-[#9BA7B8]">
+                <tr className="atelier-header-strip text-[11px] font-semibold text-[#9BA7B8]">
                   <th className="py-3 px-4">Date & Ronde</th>
                   <th className="py-3 px-4">Adversaire</th>
                   <th className="py-3 px-4 text-right">Elo Adv.</th>
@@ -823,7 +823,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#232C3A] text-xs">
+              <tbody className="divide-y divide-[#202734] text-xs">
                 {filteredGames.map((g) => {
                   const displayOppName = formatPlayerNameLastFirst(
                     g.opponentName,
@@ -841,13 +841,13 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                     <tr
                       key={g.id}
                       onClick={() => onSetInspectedGame(g)}
-                      className="cursor-pointer transition-colors hover:bg-[#19202B]"
+                      className="cursor-pointer transition-colors hover:bg-[#171C26]"
                     >
                       <td className="py-3.5 px-4 font-mono whitespace-nowrap">
-                        <div className="font-semibold text-[#F1F4F8]">
+                        <div className="font-semibold text-[#F3F5F8]">
                           {g.datePlayed}
                         </div>
-                        <div className="text-[11px] text-[#6C788B]">
+                        <div className="text-[11px] text-[#697588]">
                           {isFree ? 'Partie libre' : `Ronde ${g.round}`} ·{' '}
                           {g.timeControl === 'Standard'
                             ? 'Classique'
@@ -874,7 +874,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                       </td>
 
                       <td className="py-3.5 px-4">
-                        <div className="font-semibold text-[#F1F4F8] flex items-center gap-2">
+                        <div className="font-semibold text-[#F3F5F8] flex items-center gap-2">
                           <FederationFlag
                             code={g.opponentFederation || 'FRA'}
                             size="xs"
@@ -886,14 +886,14 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                           )}
                           <span>{displayOppName}</span>
                         </div>
-                        <div className="text-[11px] text-[#6C788B] mt-0.5">
+                        <div className="text-[11px] text-[#697588] mt-0.5">
                           {isFree
                             ? FREE_GAME_TOURNAMENT_NAME
                             : g.tournamentName}
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-4 text-right font-mono tabular-nums font-bold text-[#F1F4F8]">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums font-bold text-[#F3F5F8]">
                         {displayOppElo === '?' ? (
                           <span className="text-[#D4A853]">?</span>
                         ) : (
@@ -906,8 +906,8 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                           <span
                             className={`w-2.5 h-2.5 rounded-xs border ${
                               g.playerColor === 'White'
-                                ? 'bg-[#F1F4F8] border-[#CBD5E1]'
-                                : 'bg-[#0B0E12] border-[#475569]'
+                                ? 'bg-[#F3F5F8] border-[#CBD5E1]'
+                                : 'bg-[#090B0E] border-[#475569]'
                             }`}
                           />
                           {g.playerColor === 'White' ? 'Blancs' : 'Noirs'}
@@ -935,7 +935,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                       {!isFriendlyMode && (
                         <td className="py-3.5 px-4 text-right font-mono tabular-nums font-bold">
                           {g.opponentEloUnknown || g.opponentElo <= 0 ? (
-                            <span className="text-[#6C788B]">—</span>
+                            <span className="text-[#697588]">—</span>
                           ) : (
                             <span
                               className={
@@ -1000,9 +1000,9 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
 
       {/* MODALE DÉTAILS DE LA PARTIE & NOTATION PGN COPIABLE */}
       {inspectedGame && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-xs p-0 sm:p-4 overflow-y-auto">
-          <div className="bg-[#131820] border border-[#2B3647] rounded-t-3xl sm:rounded-2xl max-w-3xl w-full p-4 sm:p-6 space-y-5 max-h-[92dvh] overflow-y-auto shadow-2xl pb-safe">
-            <div className="flex items-start justify-between gap-4 border-b border-[#232C3A] pb-4">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-xs p-0 sm:p-4 overflow-y-auto">
+          <div className="bg-[#11151C] border border-[#242C3B] rounded-t-3xl sm:rounded-2xl max-w-3xl w-full p-4 sm:p-6 space-y-5 max-h-[92dvh] overflow-y-auto shadow-2xl pb-safe">
+            <div className="flex items-start justify-between gap-4 border-b border-[#202734] pb-4">
               <div>
                 <div className="text-xs font-mono text-[#9BA7B8]">
                   {inspectedGame.tournamentId === FREE_GAME_TOURNAMENT_ID
@@ -1010,7 +1010,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                     : `${inspectedGame.tournamentName} · Ronde ${inspectedGame.round}`}{' '}
                   · {inspectedGame.datePlayed}
                 </div>
-                <h2 className="font-display text-xl font-bold text-[#F1F4F8] mt-1 flex items-center gap-2 flex-wrap">
+                <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#F3F5F8] mt-1 flex items-center gap-2 flex-wrap">
                   <FederationFlag
                     code={inspectedGame.opponentFederation || 'FRA'}
                     size="sm"
@@ -1067,8 +1067,8 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
               {/* Colonne gauche */}
               <div className="md:col-span-5 space-y-4">
-                <div className="grid grid-cols-2 gap-3 text-xs">
-                  <div className="p-3 bg-[#19202B] border border-[#263142] rounded-xl">
+                <div className="grid grid-cols-2 divide-x divide-[#202734] bg-[#0D1016] border border-[#202734] rounded-xl text-xs overflow-hidden">
+                  <div className="p-3">
                     <div className="text-[#9BA7B8] font-medium">Résultat</div>
                     <div
                       className={`text-sm font-mono font-bold mt-0.5 ${
@@ -1088,7 +1088,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                   </div>
 
                   {!isFriendlyMode ? (
-                    <div className="p-3 bg-[#19202B] border border-[#263142] rounded-xl">
+                    <div className="p-3">
                       <div className="text-[#9BA7B8] font-medium">
                         Elo (K={inspectedGame.kFactorUsed})
                       </div>
@@ -1096,7 +1096,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                         className={`text-sm font-mono font-bold mt-0.5 ${
                           inspectedGame.opponentEloUnknown ||
                           inspectedGame.opponentElo <= 0
-                            ? 'text-[#6C788B]'
+                            ? 'text-[#697588]'
                             : inspectedGame.eloChange >= 0
                             ? 'text-emerald-400'
                             : 'text-rose-400'
@@ -1113,26 +1113,26 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                       </div>
                     </div>
                   ) : (
-                    <div className="p-3 bg-[#19202B] border border-[#263142] rounded-xl">
+                    <div className="p-3 bg-[#171C26] border border-[#202734] rounded-xl">
                       <div className="text-[#9BA7B8] font-medium">Cadre</div>
-                      <div className="text-sm font-semibold text-[#F1F4F8] mt-0.5">
+                      <div className="text-sm font-semibold text-[#F3F5F8] mt-0.5">
                         Amical
                       </div>
                     </div>
                   )}
 
-                  <div className="p-3 bg-[#19202B] border border-[#263142] rounded-xl">
+                  <div className="p-3 bg-[#171C26] border border-[#202734] rounded-xl">
                     <div className="text-[#9BA7B8] font-medium">Couleur</div>
-                    <div className="font-mono font-semibold text-[#F1F4F8] mt-0.5">
+                    <div className="font-mono font-semibold text-[#F3F5F8] mt-0.5">
                       {inspectedGame.playerColor === 'White'
                         ? 'Blancs'
                         : 'Noirs'}
                     </div>
                   </div>
 
-                  <div className="p-3 bg-[#19202B] border border-[#263142] rounded-xl">
+                  <div className="p-3 bg-[#171C26] border border-[#202734] rounded-xl">
                     <div className="text-[#9BA7B8] font-medium">Cadence</div>
-                    <div className="font-mono font-semibold text-[#F1F4F8] mt-0.5">
+                    <div className="font-mono font-semibold text-[#F3F5F8] mt-0.5">
                       {inspectedGame.timeControl === 'Standard'
                         ? 'Classique'
                         : inspectedGame.timeControl === 'Rapid'
@@ -1143,12 +1143,12 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                 </div>
 
                 {/* Infos adversaire */}
-                <div className="p-4 bg-[#19202B] border border-[#263142] rounded-xl space-y-2 text-xs">
-                  <div className="font-semibold text-[#F1F4F8]">Adversaire</div>
+                <div className="p-4 bg-[#171C26] border border-[#202734] rounded-xl space-y-2 text-xs">
+                  <div className="font-semibold text-[#F3F5F8]">Adversaire</div>
                   <div className="space-y-1 text-[#9BA7B8] font-mono">
                     <div>
                       Nom :{' '}
-                      <strong className="text-[#F1F4F8]">
+                      <strong className="text-[#F3F5F8]">
                         {formatPlayerNameLastFirst(
                           inspectedGame.opponentName,
                           inspectedGame.opponentNameUncertain
@@ -1157,7 +1157,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                     </div>
                     <div>
                       Elo :{' '}
-                      <strong className="text-[#F1F4F8]">
+                      <strong className="text-[#F3F5F8]">
                         {formatEloDisplay(
                           inspectedGame.opponentElo,
                           inspectedGame.opponentEloUnknown
@@ -1201,9 +1201,9 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                 </div>
 
                 {inspectedGame.openingName && (
-                  <div className="p-3 bg-[#19202B] border border-[#263142] rounded-xl text-xs">
+                  <div className="p-3 bg-[#171C26] border border-[#202734] rounded-xl text-xs">
                     <div className="font-medium text-[#9BA7B8]">Ouverture</div>
-                    <div className="font-semibold text-[#F1F4F8] mt-0.5">
+                    <div className="font-semibold text-[#F3F5F8] mt-0.5">
                       {inspectedGame.ecoCode
                         ? `${inspectedGame.ecoCode} — `
                         : ''}
@@ -1213,8 +1213,8 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                 )}
 
                 {inspectedGame.keyMomentNote && (
-                  <div className="p-3 bg-[#19202B] border border-[#263142] rounded-xl text-xs text-[#CBD5E1] leading-relaxed">
-                    <div className="font-semibold text-[#F1F4F8] mb-1">
+                  <div className="p-3 bg-[#171C26] border border-[#202734] rounded-xl text-xs text-[#CBD5E1] leading-relaxed">
+                    <div className="font-semibold text-[#F3F5F8] mb-1">
                       Notes personnelles
                     </div>
                     {inspectedGame.keyMomentNote}
@@ -1239,7 +1239,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
               {/* Colonne droite : Texte PGN */}
               <div className="md:col-span-7 space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="text-xs font-semibold text-[#F1F4F8] flex items-center gap-1.5">
+                  <div className="text-xs font-semibold text-[#F3F5F8] flex items-center gap-1.5">
                     <FileText className="w-4 h-4 text-[#D4A853]" />
                     Notation PGN
                   </div>
@@ -1274,18 +1274,18 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                       onClick={(e) =>
                         (e.target as HTMLTextAreaElement).select()
                       }
-                      className="w-full p-4 bg-[#19202B] border border-[#2B3647] rounded-xl font-mono text-xs text-[#F1F4F8] leading-relaxed focus:outline-none focus:border-emerald-500 select-all"
+                      className="w-full p-4 bg-[#090B0E] border border-[#242C3B] rounded-xl font-mono text-xs text-[#F3F5F8] leading-relaxed focus:outline-none focus:border-[#D4A853] select-all"
                     />
-                    <p className="text-[11px] text-[#6C788B]">
+                    <p className="text-[11px] text-[#697588]">
                       Cliquez dans la zone ou sur l’icône de copie pour copier l’intégralité des coups.
                     </p>
                   </div>
                 ) : (
-                  <div className="p-8 bg-[#19202B]/50 border border-dashed border-[#323E52] rounded-xl text-center space-y-3">
+                  <div className="p-8 bg-[#171C26]/50 border border-dashed border-[#242C3B] rounded-xl text-center space-y-3">
                     <p className="text-sm font-semibold text-[#CBD5E1]">
                       Aucun PGN enregistré
                     </p>
-                    <p className="text-xs text-[#6C788B]">
+                    <p className="text-xs text-[#697588]">
                       Ajoutez le PGN de votre partie en modifiant cette fiche.
                     </p>
                     <div className="flex justify-center">
@@ -1313,12 +1313,12 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
 
       {/* MODAL CRÉATION / ÉDITION D'UNE PARTIE */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-xs p-0 sm:p-4 overflow-y-auto">
-          <div className="bg-[#131820] border border-[#2B3647] rounded-t-3xl sm:rounded-2xl max-w-3xl w-full p-4 sm:p-7 space-y-5 sm:space-y-6 max-h-[92dvh] overflow-y-auto shadow-2xl pb-safe">
-            <div className="flex items-start justify-between gap-4 border-b border-[#232C3A] pb-4">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-xs p-0 sm:p-4 overflow-y-auto">
+          <div className="bg-[#11151C] border border-[#242C3B] rounded-t-3xl sm:rounded-2xl max-w-3xl w-full p-4 sm:p-7 space-y-5 sm:space-y-6 max-h-[92dvh] overflow-y-auto shadow-2xl pb-safe">
+            <div className="flex items-start justify-between gap-4 border-b border-[#202734] pb-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2 text-xs font-mono text-[#9BA7B8]">
-                  <span className="text-emerald-400 font-semibold">
+                  <span className="text-[#D4A853] font-semibold">
                     {isFriendlyMode ? 'Partie Amicale' : 'Partie FIDE'}
                   </span>
                   <span className="text-[#475569]">·</span>
@@ -1326,7 +1326,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                     K={kFactorUsed} · Elo {playerElo}
                   </span>
                 </div>
-                <h2 className="font-display text-xl font-bold tracking-tight text-[#F1F4F8]">
+                <h2 className="font-display text-xl font-semibold tracking-tight text-[#F3F5F8]">
                   {editingGameId
                     ? 'Modifier la partie'
                     : 'Enregistrer une nouvelle partie'}
@@ -1372,13 +1372,13 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                   }}
                   className={`py-2 px-3 rounded-xl text-left border transition-all cursor-pointer ${
                     modalStep === s.step
-                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/50'
+                      ? 'bg-[#D4A853]/15 text-[#E5C178] border-[#D4A853]/45'
                       : modalStep > s.step
-                      ? 'bg-[#19202B] text-[#CBD5E1] border-[#323E52]'
-                      : 'bg-[#0F131A] text-[#6C788B] border-[#232C3A]'
+                      ? 'bg-[#171C26] text-[#CBD5E1] border-[#242C3B]'
+                      : 'bg-[#0D1016] text-[#697588] border-[#202734]'
                   }`}
                 >
-                  <div className="text-[10px] font-mono font-bold uppercase tracking-wider opacity-80">
+                  <div className="text-[10px] font-mono font-semibold opacity-80">
                     Étape {s.step}
                   </div>
                   <div className="text-xs font-semibold truncate">{s.title}</div>
@@ -1405,8 +1405,8 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
             >
               {/* ÉTAPE 1 : CADRE, CADENCE & MA COULEUR */}
               {modalStep === 1 && (
-                <div className="p-4 bg-[#19202B] border border-[#263142] rounded-xl space-y-4">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#CBD5E1] flex items-center gap-1.5">
+                <div className="p-4 bg-[#171C26] border border-[#202734] rounded-xl space-y-4">
+                  <div className="text-xs font-semibold text-[#F3F5F8] flex items-center gap-1.5">
                     <Trophy className="w-3.5 h-3.5 text-[#D4A853]" />
                     1. Cadre du match, date & cadence
                   </div>
@@ -1438,7 +1438,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                             );
                           }
                         }}
-                        className={`${inputClass} bg-[#131820]`}
+                        className={`${inputClass} bg-[#090B0E]`}
                       >
                         <option value={FREE_GAME_TOURNAMENT_ID}>
                           Partie libre (Hors tournoi)
@@ -1473,7 +1473,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                             linkOpponentFields(chosenOp, tournamentId, nextTc);
                           }
                         }}
-                        className={`${inputClass} bg-[#131820] disabled:opacity-50`}
+                        className={`${inputClass} bg-[#090B0E] disabled:opacity-50`}
                       >
                         <option value="Standard">Classique (Standard)</option>
                         <option value="Rapid">Rapide</option>
@@ -1489,7 +1489,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                         type="date"
                         value={datePlayed}
                         onChange={(e) => setDatePlayed(e.target.value)}
-                        className={`${inputClass} bg-[#131820] font-mono`}
+                        className={`${inputClass} bg-[#090B0E] font-mono`}
                       />
                     </div>
 
@@ -1505,7 +1505,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                         max={50}
                         value={round}
                         onChange={(e) => setRound(Number(e.target.value))}
-                        className={`${inputClass} bg-[#131820] font-mono font-bold`}
+                        className={`${inputClass} bg-[#090B0E] font-mono font-bold`}
                       />
                     </div>
 
@@ -1519,7 +1519,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                         max={3500}
                         value={playerElo}
                         onChange={(e) => setPlayerElo(Number(e.target.value))}
-                        className={`${inputClass} bg-[#131820] font-mono font-bold`}
+                        className={`${inputClass} bg-[#090B0E] font-mono font-bold`}
                       />
                     </div>
 
@@ -1533,8 +1533,8 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                           onClick={() => setPlayerColor('White')}
                           className={`flex items-center justify-center gap-2.5 py-3 px-4 rounded-xl border font-bold transition-all cursor-pointer ${
                             playerColor === 'White'
-                              ? 'bg-[#F1F4F8] text-[#0B0E12] border-white'
-                              : 'bg-[#131820] text-[#9BA7B8] border-[#2B3647] hover:text-white'
+                              ? 'bg-[#F3F5F8] text-[#090B0E] border-white'
+                              : 'bg-[#090B0E] text-[#9BA7B8] border-[#242C3B] hover:text-white'
                           }`}
                         >
                           <span className="text-xl leading-none">♔</span>
@@ -1547,7 +1547,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                           className={`flex items-center justify-center gap-2.5 py-3 px-4 rounded-xl border font-bold transition-all cursor-pointer ${
                             playerColor === 'Black'
                               ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/60'
-                              : 'bg-[#131820] text-[#9BA7B8] border-[#2B3647] hover:text-white'
+                              : 'bg-[#090B0E] text-[#9BA7B8] border-[#242C3B] hover:text-white'
                           }`}
                         >
                           <span className="text-xl leading-none">♚</span>
@@ -1561,9 +1561,9 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
 
               {/* ÉTAPE 2 : ADVERSAIRE & SES INFOS */}
               {modalStep === 2 && (
-                <div className="p-4 bg-[#19202B] border border-[#263142] rounded-xl space-y-4">
+                <div className="p-4 bg-[#171C26] border border-[#202734] rounded-xl space-y-4">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#CBD5E1] flex items-center gap-1.5">
+                    <div className="text-xs font-semibold text-[#F3F5F8] flex items-center gap-1.5">
                       <UserCheck className="w-3.5 h-3.5 text-emerald-400" />
                       2. Adversaire & Fédération
                     </div>
@@ -1605,7 +1605,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                             setOpponentId('');
                           }
                         }}
-                        className={`${inputClass} bg-[#131820]`}
+                        className={`${inputClass} bg-[#090B0E]`}
                       >
                         <option value="">
                           -- Sélectionner un joueur existant --
@@ -1641,7 +1641,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                           className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
                             opponentNameUncertain
                               ? 'bg-[#D4A853]/20 text-[#D4A853] border-[#D4A853]/50'
-                              : 'bg-[#131820] text-[#9BA7B8] border-[#2B3647]'
+                              : 'bg-[#090B0E] text-[#9BA7B8] border-[#242C3B]'
                           }`}
                         >
                           <HelpCircle className="w-3 h-3" />?
@@ -1664,7 +1664,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                         }}
                         placeholder="Ex: VANDENBERGHE, Lucas"
                         required={!opponentNameUncertain}
-                        className={`${inputClass} bg-[#131820]`}
+                        className={`${inputClass} bg-[#090B0E]`}
                       />
                     </div>
 
@@ -1681,14 +1681,14 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                           className={`px-1.5 py-0.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
                             opponentEloUnknown
                               ? 'bg-[#D4A853]/20 text-[#D4A853] border-[#D4A853]/50'
-                              : 'bg-[#131820] text-[#9BA7B8] border-[#2B3647]'
+                              : 'bg-[#090B0E] text-[#9BA7B8] border-[#242C3B]'
                           }`}
                         >
                           ?
                         </button>
                       </div>
                       {opponentEloUnknown ? (
-                        <div className="w-full px-3 py-2 font-mono font-bold bg-[#131820] border border-[#2B3647] text-[#D4A853] rounded-xl text-center">
+                        <div className="w-full px-3 py-2 font-mono font-bold bg-[#090B0E] border border-[#242C3B] text-[#D4A853] rounded-xl text-center">
                           ?
                         </div>
                       ) : (
@@ -1701,7 +1701,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                             setOpponentElo(Number(e.target.value))
                           }
                           required
-                          className={`${inputClass} bg-[#131820] font-mono font-bold`}
+                          className={`${inputClass} bg-[#090B0E] font-mono font-bold`}
                         />
                       )}
                     </div>
@@ -1715,7 +1715,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                         onChange={(e) =>
                           setOpponentTitle(e.target.value as FideTitle)
                         }
-                        className={`${inputClass} bg-[#131820] font-mono`}
+                        className={`${inputClass} bg-[#090B0E] font-mono`}
                       >
                         {FIDE_TITLES.map((t) => (
                           <option key={t} value={t}>
@@ -1738,7 +1738,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                           )
                         }
                         placeholder="65104823"
-                        className={`${inputClass} bg-[#131820] font-mono`}
+                        className={`${inputClass} bg-[#090B0E] font-mono`}
                       />
                     </div>
 
@@ -1753,7 +1753,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                           setOpponentFfeId(e.target.value.toUpperCase())
                         }
                         placeholder="K59412"
-                        className={`${inputClass} bg-[#131820] font-mono uppercase`}
+                        className={`${inputClass} bg-[#090B0E] font-mono uppercase`}
                       />
                     </div>
 
@@ -1772,14 +1772,14 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                           setOpponentFederation(e.target.value.toUpperCase())
                         }
                         placeholder="FRA ou FIDE"
-                        className={`${inputClass} bg-[#131820] font-mono uppercase`}
+                        className={`${inputClass} bg-[#090B0E] font-mono uppercase`}
                       />
                     </div>
                   </div>
 
                   {/* Fédérations rapides */}
                   <div className="pt-1">
-                    <div className="text-[11px] font-semibold text-[#6C788B] mb-1.5">
+                    <div className="text-[11px] font-semibold text-[#697588] mb-1.5">
                       Fédérations courantes :
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -1793,7 +1793,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
                               active
                                 ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/50'
-                                : 'bg-[#131820] text-[#9BA7B8] border-[#2B3647] hover:text-white'
+                                : 'bg-[#090B0E] text-[#9BA7B8] border-[#242C3B] hover:text-white'
                             }`}
                           >
                             <FederationFlag code={fed.code} size="xs" />
@@ -1808,8 +1808,8 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
 
               {/* ÉTAPE 3 : RÉSULTAT, FIN DE PARTIE & VARIATION ELO */}
               {modalStep === 3 && (
-                <div className="p-4 bg-[#19202B] border border-[#263142] rounded-xl space-y-4">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#CBD5E1] flex items-center gap-1.5">
+                <div className="p-4 bg-[#171C26] border border-[#202734] rounded-xl space-y-4">
+                  <div className="text-xs font-semibold text-[#F3F5F8] flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
                     3. Score & Calcul FIDE
                   </div>
@@ -1825,7 +1825,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                         className={`py-3.5 px-4 rounded-xl border font-bold text-center transition-all cursor-pointer ${
                           myScore === 1
                             ? 'bg-emerald-500 text-[#06130E] border-emerald-400'
-                            : 'bg-[#131820] text-emerald-400 border-[#2B3647]'
+                            : 'bg-[#090B0E] text-emerald-400 border-[#242C3B]'
                         }`}
                       >
                         <div className="text-sm font-bold">1 · Victoire</div>
@@ -1840,7 +1840,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                         className={`py-3.5 px-4 rounded-xl border font-bold text-center transition-all cursor-pointer ${
                           myScore === 0.5
                             ? 'bg-[#D4A853] text-[#141007] border-[#E5C178]'
-                            : 'bg-[#131820] text-[#D4A853] border-[#2B3647]'
+                            : 'bg-[#090B0E] text-[#D4A853] border-[#242C3B]'
                         }`}
                       >
                         <div className="text-sm font-bold">½ · Nulle</div>
@@ -1855,7 +1855,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                         className={`py-3.5 px-4 rounded-xl border font-bold text-center transition-all cursor-pointer ${
                           myScore === 0
                             ? 'bg-rose-500 text-white border-rose-400'
-                            : 'bg-[#131820] text-rose-400 border-[#2B3647]'
+                            : 'bg-[#090B0E] text-rose-400 border-[#242C3B]'
                         }`}
                       >
                         <div className="text-sm font-bold">0 · Défaite</div>
@@ -1867,10 +1867,10 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                   </div>
 
                   {/* Bloc calcul Elo */}
-                  <div className="p-4 bg-[#131820] border border-[#232C3A] rounded-xl space-y-3">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#232C3A] pb-2.5">
+                  <div className="p-4 bg-[#0D1016] border border-[#202734] rounded-xl space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#202734] pb-2.5">
                       <div>
-                        <div className="font-semibold text-[#F1F4F8] text-sm">
+                        <div className="font-semibold text-[#F3F5F8] text-sm">
                           Variation FIDE calculée
                         </div>
                         <div className="text-[11px] text-[#9BA7B8] font-mono">
@@ -1920,7 +1920,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                           value={manualEloChange}
                           onChange={(e) => setManualEloChange(e.target.value)}
                           placeholder="+5.0 ou -3.2"
-                          className="w-28 px-2.5 py-1 text-center font-mono font-bold text-sm border border-[#D4A853] rounded-lg bg-[#19202B] text-[#F1F4F8]"
+                          className="w-28 px-2.5 py-1 text-center font-mono font-bold text-sm border border-[#D4A853] rounded-lg bg-[#090B0E] text-[#F3F5F8] focus:outline-none"
                         />
                       ) : (
                         <span
@@ -1955,7 +1955,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                             setOpeningName(found.name);
                           }
                         }}
-                        className={`${inputClass} bg-[#131820]`}
+                        className={`${inputClass} bg-[#090B0E]`}
                       >
                         <option value="">-- Préréglages ECO --</option>
                         {ECO_OPENINGS_CATALOG.map((o) => (
@@ -1975,7 +1975,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                         value={openingName}
                         onChange={(e) => setOpeningName(e.target.value)}
                         placeholder="Ex: Défense Sicilienne, Najdorf"
-                        className={`${inputClass} bg-[#131820]`}
+                        className={`${inputClass} bg-[#090B0E]`}
                       />
                     </div>
                   </div>
@@ -1985,8 +1985,8 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
               {/* ÉTAPE 4 : PGN, CHESS.COM & RÉCAPITULATIF */}
               {modalStep === 4 && (
                 <div className="space-y-4 pt-1">
-                  <div className="p-4 bg-[#19202B] border border-[#263142] rounded-xl space-y-3">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#CBD5E1] flex items-center gap-1.5">
+                  <div className="p-4 bg-[#171C26] border border-[#202734] rounded-xl space-y-3">
+                    <div className="text-xs font-semibold text-[#F3F5F8] flex items-center gap-1.5">
                       <FileText className="w-3.5 h-3.5 text-[#D4A853]" />
                       4. PGN, analyse & Vérification
                     </div>
@@ -2017,7 +2017,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                           value={pgn}
                           onChange={(e) => setPgn(e.target.value)}
                           placeholder="1. e4 c5 2. Nf3 d6 3. d4 cxd4..."
-                          className={`${inputClass} bg-[#131820] font-mono`}
+                          className={`${inputClass} bg-[#090B0E] font-mono`}
                         />
                       </div>
 
@@ -2030,7 +2030,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                           value={keyMomentNote}
                           onChange={(e) => setKeyMomentNote(e.target.value)}
                           placeholder="Idées d'ouverture, tactiques manquées..."
-                          className={`${inputClass} bg-[#131820]`}
+                          className={`${inputClass} bg-[#090B0E]`}
                         />
                       </div>
 
@@ -2057,25 +2057,25 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                           value={chessComUrl}
                           onChange={(e) => setChessComUrl(e.target.value)}
                           placeholder="https://www.chess.com/analysis/..."
-                          className={`${inputClass} bg-[#131820] font-mono`}
+                          className={`${inputClass} bg-[#090B0E] font-mono`}
                         />
                       </div>
                     </div>
                   </div>
 
                   {/* Fiche récapitulative finale */}
-                  <div className="p-4 bg-[#0B0E12] border border-[#2B3647] rounded-xl space-y-3">
-                    <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-400">
+                  <div className="p-4 bg-[#0D1016] border border-[#242C3B] rounded-xl space-y-3">
+                    <div className="text-[11px] font-mono font-semibold text-emerald-400">
                       Vérification finale · Aucune sauvegarde automatique
                     </div>
 
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div>
-                        <div className="text-base font-bold flex items-center gap-2 text-[#F1F4F8]">
+                        <div className="text-base font-bold flex items-center gap-2 text-[#F3F5F8]">
                           <span>
                             {playerColor === 'White' ? '♔ Blancs' : '♚ Noirs'}
                           </span>
-                          <span className="text-[#6C788B]">vs</span>
+                          <span className="text-[#697588]">vs</span>
                           <span className="text-[#D4A853] inline-flex items-center gap-1.5">
                             <FederationFlag
                               code={opponentFederation || 'FRA'}
@@ -2146,7 +2146,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
               )}
 
               {/* Barre de navigation Stepper (Icônes uniquement) */}
-              <div className="flex items-center justify-between pt-4 border-t border-[#232C3A]">
+              <div className="flex items-center justify-between pt-4 border-t border-[#202734]">
                 <div>
                   {modalStep > 1 && (
                     <IconButton

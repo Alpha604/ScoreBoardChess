@@ -111,7 +111,7 @@ export const FederationFlag: React.FC<FederationFlagProps> = ({
           height={dimensions.height}
           loading="lazy"
           onError={() => setImgError(true)}
-          className="shrink-0 rounded-xs object-cover border border-[#2B3647] shadow-2xs"
+          className="shrink-0 rounded-xs object-cover border border-[#242C3B] shadow-2xs"
           style={{ width: `${dimensions.width}px`, height: `${dimensions.height}px` }}
         />
       ) : (
@@ -125,7 +125,7 @@ export const FederationFlag: React.FC<FederationFlagProps> = ({
 
       {/* Code optionnel (ex: FRA, FIDE) */}
       {showCode && (
-        <span className={`font-mono font-bold uppercase text-[#F1F4F8] ${dimensions.text}`}>
+        <span className={`font-mono font-bold uppercase text-[#F3F5F8] ${dimensions.text}`}>
           {info.code}
         </span>
       )}

@@ -175,20 +175,20 @@ export const StrictDeletePlayerModal: React.FC<StrictDeletePlayerModalProps> = (
   const lock3Ok = is2faConfigured && isOtpValid;
 
   return (
-    <div className="fixed inset-0 z-60 flex items-end sm:items-center justify-center bg-black/85 backdrop-blur-xs p-0 sm:p-4 overflow-y-auto">
-      <div className="bg-[#131820] border border-rose-500/45 rounded-t-3xl sm:rounded-2xl max-w-2xl w-full p-4 sm:p-6 space-y-4 sm:space-y-5 max-h-[92dvh] overflow-y-auto shadow-2xl pb-safe">
+    <div className="fixed inset-0 z-60 flex items-end sm:items-center justify-center bg-black/85 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto">
+      <div className="liquid-glass-sheet bg-[#11151C]/95 border border-rose-500/45 rounded-t-3xl sm:rounded-2xl max-w-2xl w-full p-4 sm:p-6 space-y-4 sm:space-y-5 max-h-[92dvh] overflow-y-auto shadow-2xl pb-safe">
         {/* En-tête haute sécurité */}
-        <div className="flex items-start justify-between gap-3 border-b border-[#232C3A] pb-4">
+        <div className="flex items-start justify-between gap-3 border-b border-[#202734] pb-4">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-400 flex items-center justify-center shrink-0">
               <Lock className="w-5 h-5" />
             </div>
             <div>
-              <div className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-rose-400">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold text-rose-400">
                 <ShieldAlert className="w-3.5 h-3.5" />
                 Protocole de suppression stricte · 3 verrous
               </div>
-              <h3 className="text-base sm:text-lg font-bold text-[#F1F4F8] font-display mt-0.5">
+              <h3 className="text-base sm:text-lg font-bold text-[#F3F5F8] font-display mt-0.5">
                 Supprimer définitivement cet utilisateur
               </h3>
               <p className="text-xs text-[#9BA7B8] mt-0.5">
@@ -209,7 +209,7 @@ export const StrictDeletePlayerModal: React.FC<StrictDeletePlayerModalProps> = (
         </div>
 
         {/* Fiche du joueur ciblé */}
-        <div className="p-3.5 sm:p-4 bg-[#19202B] border border-rose-500/25 rounded-xl space-y-2.5">
+        <div className="p-3.5 sm:p-4 bg-[#171C26] border border-rose-500/25 rounded-xl space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <FederationFlag code={opponent.federation || 'FRA'} size="sm" />
@@ -218,7 +218,7 @@ export const StrictDeletePlayerModal: React.FC<StrictDeletePlayerModalProps> = (
                   {opponent.title}
                 </span>
               )}
-              <span className="font-bold text-sm sm:text-base text-[#F1F4F8] truncate">
+              <span className="font-bold text-sm sm:text-base text-[#F3F5F8] truncate">
                 {formatPlayerNameDisplay(opponent.name, opponent.isNameUncertain)}
               </span>
             </div>
@@ -277,11 +277,11 @@ export const StrictDeletePlayerModal: React.FC<StrictDeletePlayerModalProps> = (
           className={`p-3.5 rounded-xl border space-y-2.5 transition-colors ${
             lock1Ok
               ? 'bg-emerald-500/5 border-emerald-500/35'
-              : 'bg-[#19202B] border-[#263142]'
+              : 'bg-[#171C26] border-[#202734]'
           }`}
         >
           <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-[#F1F4F8] flex items-center gap-1.5">
+            <span className="font-bold text-[#F3F5F8] flex items-center gap-1.5">
               {lock1Ok ? (
                 <CheckCircle2 className="w-4 h-4 text-emerald-400" />
               ) : (
@@ -298,7 +298,7 @@ export const StrictDeletePlayerModal: React.FC<StrictDeletePlayerModalProps> = (
             </span>
           </div>
 
-          <div className="w-full h-1.5 bg-[#131820] rounded-full overflow-hidden">
+          <div className="w-full h-1.5 bg-[#090B0E] rounded-full overflow-hidden">
             <div
               style={{ width: `${((5 - secondsLeft) / 5) * 100}%` }}
               className={`h-full transition-all duration-700 ${
@@ -312,7 +312,7 @@ export const StrictDeletePlayerModal: React.FC<StrictDeletePlayerModalProps> = (
               type="checkbox"
               checked={acknowledged}
               onChange={(e) => setAcknowledged(e.target.checked)}
-              className="mt-0.5 rounded border-[#2B3647] bg-[#131820] text-rose-500"
+              className="mt-0.5 rounded border-[#242C3B] bg-[#090B0E] text-rose-500"
             />
             <span>
               Je confirme vouloir supprimer définitivement ce joueur de mon répertoire.
@@ -325,11 +325,11 @@ export const StrictDeletePlayerModal: React.FC<StrictDeletePlayerModalProps> = (
           className={`p-3.5 rounded-xl border space-y-2 transition-colors ${
             lock2Ok
               ? 'bg-emerald-500/5 border-emerald-500/35'
-              : 'bg-[#19202B] border-[#263142]'
+              : 'bg-[#171C26] border-[#202734]'
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-bold text-[#F1F4F8] flex items-center gap-1.5">
+            <span className="font-bold text-[#F3F5F8] flex items-center gap-1.5">
               {lock2Ok ? (
                 <CheckCircle2 className="w-4 h-4 text-emerald-400" />
               ) : (
@@ -337,7 +337,7 @@ export const StrictDeletePlayerModal: React.FC<StrictDeletePlayerModalProps> = (
               )}
               <span>Verrou 2 · Recopiez le nom exact du joueur</span>
             </span>
-            <code className="px-2 py-0.5 rounded bg-[#131820] border border-[#2B3647] font-mono text-[11px] text-[#D4A853] select-none">
+            <code className="px-2 py-0.5 rounded bg-[#090B0E] border border-[#242C3B] font-mono text-[11px] text-[#D4A853] select-none">
               {expectedName}
             </code>
           </div>
@@ -348,10 +348,10 @@ export const StrictDeletePlayerModal: React.FC<StrictDeletePlayerModalProps> = (
             onChange={(e) => setTypedName(e.target.value)}
             onPaste={(e) => e.preventDefault()}
             placeholder={`Tapez « ${expectedName} » (collage bloqué)`}
-            className={`w-full px-3 py-2 bg-[#131820] border rounded-xl text-xs font-mono font-semibold text-[#F1F4F8] placeholder:text-[#6C788B] focus:outline-none ${
+            className={`w-full px-3 py-2 bg-[#090B0E] border rounded-xl text-xs font-mono font-semibold text-[#F3F5F8] placeholder:text-[#697588] focus:outline-none ${
               lock2Ok
                 ? 'border-emerald-500/60'
-                : 'border-[#2B3647] focus:border-rose-500'
+                : 'border-[#242C3B] focus:border-rose-500'
             }`}
           />
         </div>
@@ -362,11 +362,11 @@ export const StrictDeletePlayerModal: React.FC<StrictDeletePlayerModalProps> = (
             className={`p-3.5 rounded-xl border space-y-2.5 transition-colors ${
               lock3Ok
                 ? 'bg-emerald-500/5 border-emerald-500/40'
-                : 'bg-[#19202B] border-[#263142]'
+                : 'bg-[#171C26] border-[#202734]'
             }`}
           >
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="font-bold text-[#F1F4F8] flex items-center gap-2">
+              <span className="font-bold text-[#F3F5F8] flex items-center gap-2">
                 <MicrosoftLogo className="w-4 h-4 shrink-0" />
                 <span>Verrou 3 · Code A2F Microsoft Authenticator</span>
               </span>
@@ -385,12 +385,12 @@ export const StrictDeletePlayerModal: React.FC<StrictDeletePlayerModalProps> = (
                 setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))
               }
               placeholder="000000"
-              className={`w-full px-3 py-2.5 bg-[#131820] border rounded-xl font-mono text-lg font-bold tracking-[0.4em] text-center text-[#F1F4F8] focus:outline-none ${
+              className={`w-full px-3 py-2.5 bg-[#090B0E] border rounded-xl font-mono text-lg font-bold tracking-[0.4em] text-center text-[#F3F5F8] focus:outline-none ${
                 lock3Ok
                   ? 'border-emerald-500 text-emerald-300'
                   : otpError
                   ? 'border-rose-500 text-rose-300'
-                  : 'border-[#2B3647] focus:border-[#D4A853]'
+                  : 'border-[#242C3B] focus:border-[#D4A853]'
               }`}
             />
 
@@ -410,7 +410,7 @@ export const StrictDeletePlayerModal: React.FC<StrictDeletePlayerModalProps> = (
           </div>
         ) : (
           <div className="space-y-2.5">
-            <div className="p-3 bg-[#D4A853]/10 border border-[#D4A853]/35 rounded-xl text-xs text-[#F1F4F8] flex items-start gap-2">
+            <div className="p-3 bg-[#D4A853]/10 border border-[#D4A853]/35 rounded-xl text-xs text-[#F3F5F8] flex items-start gap-2">
               <ShieldAlert className="w-4 h-4 text-[#D4A853] shrink-0 mt-0.5" />
               <span>
                 <strong>Verrou 3 bloqué :</strong> l’authentification A2F{' '}
@@ -429,7 +429,7 @@ export const StrictDeletePlayerModal: React.FC<StrictDeletePlayerModalProps> = (
         )}
 
         {/* Barre d'actions */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#232C3A]">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#202734]">
           <div className="text-[11px] font-mono text-[#9BA7B8]">
             Verrous validés :{' '}
             <span
@@ -448,7 +448,7 @@ export const StrictDeletePlayerModal: React.FC<StrictDeletePlayerModalProps> = (
               type="button"
               onClick={onCancel}
               disabled={isDeleting}
-              className="px-4 py-2.5 rounded-xl bg-[#19202B] border border-[#2B3647] text-xs font-semibold text-[#CBD5E1] hover:text-white cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-[#171C26] border border-[#242C3B] text-xs font-semibold text-[#CBD5E1] hover:text-white cursor-pointer"
             >
               Annuler
             </button>

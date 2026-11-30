@@ -3,21 +3,22 @@
 
 @layer base {
   :root {
-    --font-display: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-    --bg-canvas: #0B0E12;
-    --bg-surface: #131820;
-    --bg-elevated: #19202B;
-    --bg-hover: #212A38;
-    --border-hairline: #232C3A;
-    --border-strong: #323E52;
-    --text-primary: #F1F4F8;
+    --bg-canvas: #090B0E;
+    --bg-surface: #11151C;
+    --bg-elevated: #171C26;
+    --bg-hover: #1D2431;
+    --border-hairline: #202734;
+    --border-strong: #2E384A;
+    --text-primary: #F3F5F8;
     --text-secondary: #9BA7B8;
-    --text-muted: #6C788B;
+    --text-muted: #697588;
     --accent-emerald: #10B981;
     --accent-gold: #D4A853;
+    --ease-atelier: cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   html {
@@ -38,8 +39,14 @@
     -webkit-tap-highlight-color: transparent;
   }
 
-  h1, h2, h3, .font-display {
+  h1, h2, .font-display {
     font-family: var(--font-display);
+    text-wrap: balance;
+    font-variation-settings: "opsz" 32;
+  }
+
+  h3, h4, .font-ui {
+    font-family: var(--font-sans);
     text-wrap: balance;
   }
 
@@ -53,31 +60,141 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Custom dark inputs & selects consistency */
   input,
   select,
   textarea {
     color-scheme: dark;
   }
 
-  /* Subtle custom scrollbar */
   ::-webkit-scrollbar {
     width: 7px;
     height: 7px;
   }
   ::-webkit-scrollbar-track {
-    background: #0B0E12;
+    background: #090B0E;
   }
   ::-webkit-scrollbar-thumb {
-    background: #283242;
+    background: #232B39;
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #38465C;
+    background: #344156;
   }
 }
 
-/* Tooltip instantané élégant pour les boutons purement iconiques */
+/* Surfaces architecturales Obsidian Atelier */
+.atelier-surface {
+  background-color: #11151C;
+  border: 1px solid #202734;
+}
+
+.atelier-header-strip {
+  background: linear-gradient(180deg, rgba(23, 28, 38, 0.72) 0%, rgba(17, 21, 28, 0.92) 100%);
+  border-bottom: 1px solid #202734;
+}
+
+.chess-grid-subtle {
+  background-image:
+    linear-gradient(45deg, rgba(212, 168, 83, 0.025) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(212, 168, 83, 0.025) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(212, 168, 83, 0.025) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(212, 168, 83, 0.025) 75%);
+  background-size: 36px 36px;
+  background-position: 0 0, 0 18px, 18px -18px, -18px 0;
+}
+
+/* Système Liquid Glass (Verre dépoli spéculaire & lentille fluide) */
+.liquid-glass-bar {
+  background: linear-gradient(
+    180deg,
+    rgba(16, 20, 29, 0.78) 0%,
+    rgba(11, 14, 20, 0.68) 100%
+  );
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 10px 30px -12px rgba(0, 0, 0, 0.65);
+}
+
+.liquid-glass-rail {
+  background: linear-gradient(
+    165deg,
+    rgba(17, 22, 31, 0.82) 0%,
+    rgba(10, 13, 19, 0.88) 55%,
+    rgba(13, 17, 24, 0.84) 100%
+  );
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset -1px 0 0 rgba(212, 168, 83, 0.08),
+    inset 1px 0 0 rgba(255, 255, 255, 0.05),
+    14px 0 40px -20px rgba(0, 0, 0, 0.75);
+}
+
+.liquid-glass-dock {
+  background: linear-gradient(
+    180deg,
+    rgba(24, 30, 42, 0.72) 0%,
+    rgba(12, 15, 22, 0.82) 100%
+  );
+  backdrop-filter: blur(32px) saturate(210%) brightness(1.06);
+  -webkit-backdrop-filter: blur(32px) saturate(210%) brightness(1.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.22),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.45),
+    0 18px 44px -10px rgba(0, 0, 0, 0.8),
+    0 0 0 1px rgba(9, 11, 14, 0.55);
+}
+
+.liquid-glass-lens {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.19) 0%,
+    rgba(212, 168, 83, 0.16) 42%,
+    rgba(16, 185, 129, 0.14) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.35),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.28),
+    0 8px 20px -4px rgba(0, 0, 0, 0.55),
+    0 0 18px -4px rgba(212, 168, 83, 0.28);
+}
+
+.liquid-glass-lens-gold {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(212, 168, 83, 0.26) 55%,
+    rgba(212, 168, 83, 0.12) 100%
+  );
+  border: 1px solid rgba(229, 193, 120, 0.45);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.36),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.3),
+    0 8px 20px -4px rgba(0, 0, 0, 0.55),
+    0 0 20px -4px rgba(212, 168, 83, 0.35);
+}
+
+.liquid-glass-sheet {
+  background: linear-gradient(
+    180deg,
+    rgba(20, 25, 36, 0.84) 0%,
+    rgba(11, 14, 20, 0.94) 100%
+  );
+  backdrop-filter: blur(34px) saturate(200%);
+  -webkit-backdrop-filter: blur(34px) saturate(200%);
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 -20px 50px rgba(0, 0, 0, 0.8);
+}
+
+/* Tooltip instantané pour les boutons iconiques */
 [data-tooltip] {
   position: relative;
 }
@@ -89,11 +206,11 @@
   bottom: calc(100% + 7px);
   left: 50%;
   transform: translateX(-50%);
-  padding: 5px 9px;
-  background-color: #1E2736;
-  color: #F8FAFC;
-  border: 1px solid #334155;
-  border-radius: 7px;
+  padding: 5px 10px;
+  background-color: #171C26;
+  color: #F3F5F8;
+  border: 1px solid #2E384A;
+  border-radius: 8px;
   font-family: var(--font-sans);
   font-size: 11px;
   font-weight: 600;
@@ -101,7 +218,7 @@
   white-space: nowrap;
   pointer-events: none;
   z-index: 90;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
 }
 
 [data-tooltip-pos="right"]:hover::after,

@@ -173,16 +173,16 @@ export const TwoFactorChallengeModal: React.FC<
     (isDanger ? 'Supprimer définitivement' : 'Valider avec l’A2F');
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-xs p-0 sm:p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto">
       <div
-        className={`bg-[#131820] border rounded-t-3xl sm:rounded-2xl max-w-lg w-full p-4 sm:p-6 space-y-4 shadow-2xl max-h-[92dvh] overflow-y-auto pb-safe ${
+        className={`liquid-glass-sheet bg-[#11151C]/95 border rounded-t-3xl sm:rounded-2xl max-w-lg w-full p-4 sm:p-6 space-y-4 shadow-2xl max-h-[92dvh] overflow-y-auto pb-safe ${
           isDanger ? 'border-rose-500/40' : 'border-emerald-500/40'
         }`}
       >
-        <div className="w-10 h-1 rounded-full bg-[#323E52] mx-auto sm:hidden" />
+        <div className="w-10 h-1 rounded-full bg-[#242C3B] mx-auto sm:hidden" />
 
         {/* En-tête */}
-        <div className="flex items-start justify-between gap-3 border-b border-[#232C3A] pb-3.5">
+        <div className="flex items-start justify-between gap-3 border-b border-[#202734] pb-3.5">
           <div className="flex items-start gap-3">
             <div
               className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
@@ -199,7 +199,7 @@ export const TwoFactorChallengeModal: React.FC<
             </div>
             <div>
               <div
-                className={`text-[10px] font-mono font-bold uppercase tracking-wider ${
+                className={`text-[11px] font-mono font-semibold ${
                   isDanger ? 'text-rose-400' : 'text-emerald-400'
                 }`}
               >
@@ -208,7 +208,7 @@ export const TwoFactorChallengeModal: React.FC<
                     ? 'Suppression protégée · Microsoft Authenticator A2F'
                     : 'Validation protégée · Microsoft Authenticator A2F')}
               </div>
-              <h2 className="text-base sm:text-lg font-bold text-[#F1F4F8] font-display leading-snug">
+              <h2 className="text-base sm:text-lg font-bold text-[#F3F5F8] font-display leading-snug">
                 {title}
               </h2>
               <p className="text-xs text-[#9BA7B8] mt-0.5">{subtitle}</p>
@@ -228,12 +228,12 @@ export const TwoFactorChallengeModal: React.FC<
         {/* Résumé de l'élément concerné */}
         {(itemLabel || details.length > 0) && (
           <div
-            className={`p-3.5 rounded-xl bg-[#19202B] border space-y-2 ${
-              isDanger ? 'border-rose-500/25' : 'border-[#263142]'
+            className={`p-3.5 rounded-xl bg-[#171C26] border space-y-2 ${
+              isDanger ? 'border-rose-500/25' : 'border-[#202734]'
             }`}
           >
             {itemLabel && (
-              <div className="text-sm font-bold text-[#F1F4F8] font-display">
+              <div className="text-sm font-bold text-[#F3F5F8] font-display">
                 {itemLabel}
               </div>
             )}
@@ -241,7 +241,7 @@ export const TwoFactorChallengeModal: React.FC<
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
                 {details.map((d, idx) => (
                   <div key={idx} className="text-[#9BA7B8]">
-                    <span className="text-[#6C788B]">{d.label} : </span>
+                    <span className="text-[#697588]">{d.label} : </span>
                     <span className="font-mono text-[#CBD5E1]">{d.value}</span>
                   </div>
                 ))}
@@ -257,7 +257,7 @@ export const TwoFactorChallengeModal: React.FC<
               className={`p-3.5 rounded-xl border transition-colors ${
                 checked
                   ? 'bg-emerald-500/10 border-emerald-500/40'
-                  : 'bg-[#19202B] border-[#263142]'
+                  : 'bg-[#171C26] border-[#202734]'
               }`}
             >
               <label className="flex items-start gap-2.5 text-xs text-[#CBD5E1] cursor-pointer select-none">
@@ -265,7 +265,7 @@ export const TwoFactorChallengeModal: React.FC<
                   type="checkbox"
                   checked={checked}
                   onChange={(e) => setChecked(e.target.checked)}
-                  className="mt-0.5 rounded border-[#323E52] bg-[#131820] text-rose-500 focus:ring-rose-500 shrink-0"
+                  className="mt-0.5 rounded border-[#242C3B] bg-[#090B0E] text-rose-500 focus:ring-rose-500 shrink-0"
                 />
                 <span>{checkboxLabel}</span>
               </label>
@@ -275,7 +275,7 @@ export const TwoFactorChallengeModal: React.FC<
           {/* Code Microsoft Authenticator A2F */}
           {!is2faConfigured ? (
             <div className="space-y-3">
-              <div className="p-3 rounded-xl bg-[#D4A853]/10 border border-[#D4A853]/30 text-xs text-[#F3D79B] flex items-start gap-2">
+              <div className="p-3 rounded-xl bg-[#D4A853]/10 border border-[#D4A853]/30 text-xs text-[#E5C178] flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 text-[#D4A853] shrink-0 mt-0.5" />
                 <div>
                   L’authentification <strong>Microsoft Authenticator A2F</strong>{' '}
@@ -295,11 +295,11 @@ export const TwoFactorChallengeModal: React.FC<
               className={`p-3.5 rounded-xl border space-y-2.5 transition-colors ${
                 isOtpValid
                   ? 'bg-emerald-500/10 border-emerald-500/40'
-                  : 'bg-[#19202B] border-[#263142]'
+                  : 'bg-[#171C26] border-[#202734]'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-[#F1F4F8]">
+                <div className="flex items-center gap-2 text-xs font-bold text-[#F3F5F8]">
                   <MicrosoftLogo className="w-4 h-4 shrink-0" />
                   <span>Code Microsoft Authenticator (6 chiffres)</span>
                 </div>
@@ -320,12 +320,12 @@ export const TwoFactorChallengeModal: React.FC<
                     setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))
                   }
                   placeholder="000000"
-                  className={`w-full sm:w-44 px-3.5 py-2.5 text-center font-mono text-lg tracking-[0.35em] font-bold bg-[#131820] border rounded-xl text-[#F1F4F8] focus:outline-none ${
+                  className={`w-full sm:w-44 px-3.5 py-2.5 text-center font-mono text-lg tracking-[0.35em] font-bold bg-[#090B0E] border rounded-xl text-[#F3F5F8] focus:outline-none ${
                     isOtpValid
                       ? 'border-emerald-500'
                       : otpError
                       ? 'border-rose-500'
-                      : 'border-[#2B3647] focus:border-sky-400'
+                      : 'border-[#242C3B] focus:border-[#D4A853]'
                   }`}
                 />
                 <div className="text-[11px] text-[#9BA7B8] flex-1">
@@ -359,12 +359,12 @@ export const TwoFactorChallengeModal: React.FC<
           )}
 
           {/* Actions */}
-          <div className="flex items-center justify-between gap-2 pt-3 border-t border-[#232C3A]">
+          <div className="flex items-center justify-between gap-2 pt-3 border-t border-[#202734]">
             <button
               type="button"
               onClick={onCancel}
               disabled={isSubmitting}
-              className="px-4 py-2.5 rounded-xl bg-[#19202B] hover:bg-[#232C3A] border border-[#2B3647] text-xs font-semibold text-[#CBD5E1] transition-colors cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-[#171C26] hover:bg-[#1E2532] border border-[#242C3B] text-xs font-semibold text-[#CBD5E1] transition-colors cursor-pointer"
             >
               Annuler
             </button>
@@ -377,7 +377,7 @@ export const TwoFactorChallengeModal: React.FC<
                   ? isDanger
                     ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-950/50 cursor-pointer'
                     : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/50 cursor-pointer'
-                  : 'bg-[#19202B] border border-[#263142] text-[#6C788B] cursor-not-allowed'
+                  : 'bg-[#171C26] border border-[#202734] text-[#697588] cursor-not-allowed'
               }`}
             >
               {canConfirm ? (

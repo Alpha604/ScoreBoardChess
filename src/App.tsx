@@ -9,22 +9,15 @@ import {
   AlertCircle,
   ArrowUpRight,
   Coffee,
-  Crown,
   Database,
   Download,
   Flame,
-  LayoutDashboard,
   Lock,
-  LogOut,
-  MoreHorizontal,
   Plus,
   RefreshCw,
   RotateCcw,
-  Settings,
   ShieldAlert,
   ShieldCheck,
-  Swords,
-  TrendingUp,
   Trophy,
   Unlock,
   UploadCloud,
@@ -33,11 +26,19 @@ import {
   X,
 } from 'lucide-react';
 import firebaseConfig from '../firebase-applet-config.json';
+import chessDashboardBannerImg from './assets/images/chess_dashboard_banner_1796043493431.jpg';
+import { ChessCrest } from './components/ChessCrest';
 import { EloEvolutionChart } from './components/EloEvolutionChart';
 import { FederationFlag } from './components/FederationFlag';
 import { FriendlySection } from './components/FriendlySection';
 import { GamesSection } from './components/GamesSection';
 import { IconButton } from './components/IconButton';
+import {
+  DesktopLiquidRail,
+  LedgerNavTab,
+  MobileLiquidDock,
+  MobileLiquidMoreSheet,
+} from './components/LiquidGlassNav';
 import { LoginSection } from './components/LoginSection';
 import { PlayersSection } from './components/PlayersSection';
 import { ProfileModal } from './components/ProfileModal';
@@ -116,14 +117,7 @@ import {
   buildSampleFriendlyLedgerDatabase,
 } from './utils/seedData';
 
-type ActiveTab =
-  | 'dashboard'
-  | 'tournaments'
-  | 'games'
-  | 'players'
-  | 'statistics'
-  | 'friendly'
-  | 'settings';
+type ActiveTab = LedgerNavTab;
 
 export default function App() {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -134,6 +128,7 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
+  const [bannerImgFailed, setBannerImgFailed] = useState(false);
   const [selectedTournamentFilter, setSelectedTournamentFilter] = useState<string>('');
   const [selectedOpponentId, setSelectedOpponentId] = useState<string | null>(null);
   const [inspectedGame, setInspectedGame] = useState<FideGame | null>(null);
@@ -1952,29 +1947,6 @@ export default function App() {
     );
   }
 
-  const fideNavItems: {
-    id: ActiveTab;
-    label: string;
-    icon: React.ComponentType<{ className?: string }>;
-    badge?: string | number;
-  }[] = [
-    { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
-    {
-      id: 'tournaments',
-      label: 'Tournois classés',
-      icon: Trophy,
-      badge: tournaments.length,
-    },
-    { id: 'games', label: 'Parties classées', icon: Swords, badge: games.length },
-    {
-      id: 'players',
-      label: 'Joueurs affrontés',
-      icon: Users,
-      badge: opponents.length,
-    },
-    { id: 'statistics', label: 'Statistiques & Elo', icon: TrendingUp },
-  ];
-
   const activeSectionMeta: Record<ActiveTab, { title: string; subtitle: string }> = {
     dashboard: {
       title: 'Tableau de bord',
@@ -2010,137 +1982,31 @@ export default function App() {
     isLoading || isSyncing || isSyncingFriendly || isMigratingLegacy;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0B0E12] text-[#F1F4F8]">
-      {/* BARRE D'ICÔNES LATÉRALE GAUCHE FIXE (Desktop — Icon Rail 76px) */}
-      <aside className="hidden md:flex md:fixed md:inset-y-0 md:left-0 md:w-[76px] bg-[#0F131A] border-r border-[#1F2733] flex-col items-center justify-between py-4 z-30 select-none">
-        <div className="flex flex-col items-center gap-3 w-full">
-          {/* Marque */}
-          <IconButton
-            variant="surface"
-            size="lg"
-            tooltipPos="right"
-            label="FIDE Chess Ledger — Accueil"
-            onClick={() => setActiveTab('dashboard')}
-            className="border-[#2E3A4D] bg-[#161D28]"
-          >
-            <Crown className="w-5 h-5 text-[#D4A853]" />
-          </IconButton>
+    <div className="min-h-screen flex flex-col bg-[#090B0E] text-[#F3F5F8]">
+      {/* BARRE LATÉRALE LIQUID GLASS FIXE AU SCROLL (Glissable verticalement au doigt / pointeur) */}
+      <DesktopLiquidRail
+        activeTab={activeTab}
+        profile={profile}
+        currentStd={dashboardStats.currentStd}
+        tournamentsCount={tournaments.length}
+        gamesCount={games.length}
+        opponentsCount={opponents.length}
+        friendlyGamesCount={friendlyGames.length}
+        deletedVaultCount={deletedVault.length}
+        isAnySyncing={isAnySyncing}
+        onSelectTab={(tab) => {
+          if (tab === 'players') setSelectedOpponentId(null);
+          setActiveTab(tab);
+        }}
+        onOpenProfileModal={() => setIsProfileModalOpen(true)}
+        onRefreshCloud={() =>
+          refreshFromFirestore(activeTab === 'friendly' ? 'friendly' : 'fide')
+        }
+        onLogout={handleLogout}
+      />
 
-          {/* Drapeau & Profil Rapide */}
-          <button
-            type="button"
-            onClick={() => setIsProfileModalOpen(true)}
-            aria-label={`${profile?.displayName || 'Mon Profil'} · Std ${dashboardStats.currentStd}`}
-            data-tooltip={`${profile?.displayName || 'Profil'} · Std ${dashboardStats.currentStd}`}
-            data-tooltip-pos="right"
-            className="w-11 h-11 rounded-xl bg-[#161D28] hover:bg-[#1E2634] border border-[#263142] flex items-center justify-center transition-colors cursor-pointer"
-          >
-            <FederationFlag code={profile?.federation || 'FRA'} size="sm" />
-          </button>
-
-          <div className="w-7 h-px bg-[#1F2733] my-1" />
-
-          {/* Navigation FIDE (Bin #1) */}
-          <nav className="flex flex-col items-center gap-2" aria-label="Navigation principale">
-            {fideNavItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <IconButton
-                  key={item.id}
-                  variant={isActive ? 'active' : 'ghost'}
-                  size="lg"
-                  tooltipPos="right"
-                  label={item.label}
-                  badge={item.badge}
-                  onClick={() => {
-                    if (item.id === 'players') setSelectedOpponentId(null);
-                    setActiveTab(item.id);
-                  }}
-                >
-                  <Icon className="w-5 h-5" />
-                </IconButton>
-              );
-            })}
-          </nav>
-
-          <div className="w-7 h-px bg-[#1F2733] my-1" />
-
-          {/* Navigation Amical (Bin #2) & Paramètres */}
-          <nav className="flex flex-col items-center gap-2" aria-label="Espaces secondaires">
-            <IconButton
-              variant={activeTab === 'friendly' ? 'active' : 'ghost'}
-              size="lg"
-              tooltipPos="right"
-              label="Parties Amicales (Firestore)"
-              badge={friendlyGames.length}
-              onClick={() => setActiveTab('friendly')}
-            >
-              <Coffee className="w-5 h-5" />
-            </IconButton>
-
-            <IconButton
-              variant={activeTab === 'settings' ? 'active' : 'ghost'}
-              size="lg"
-              tooltipPos="right"
-              label="Paramètres, Firebase & Cache"
-              badge={deletedVault.length > 0 ? deletedVault.length : undefined}
-              onClick={() => setActiveTab('settings')}
-            >
-              <Settings className="w-5 h-5" />
-            </IconButton>
-          </nav>
-        </div>
-
-        {/* Bas du Rail : Sync, Profil & Déconnexion */}
-        <div className="flex flex-col items-center gap-2 pt-3 border-t border-[#1F2733] w-full">
-          <IconButton
-            variant="surface"
-            size="md"
-            tooltipPos="right"
-            label={
-              isAnySyncing
-                ? 'Synchronisation Firebase en cours...'
-                : 'Actualiser depuis Firebase Firestore'
-            }
-            disabled={isAnySyncing}
-            onClick={() =>
-              refreshFromFirestore(
-                activeTab === 'friendly' ? 'friendly' : 'fide'
-              )
-            }
-          >
-            <RefreshCw
-              className={`w-4 h-4 ${
-                isAnySyncing ? 'animate-spin text-emerald-400' : ''
-              }`}
-            />
-          </IconButton>
-
-          <IconButton
-            variant="surface"
-            size="md"
-            tooltipPos="right"
-            label={`Éditer le profil (${profile?.displayName || 'Joueur'})`}
-            onClick={() => setIsProfileModalOpen(true)}
-          >
-            <UserCheck className="w-4 h-4" />
-          </IconButton>
-
-          <IconButton
-            variant="danger"
-            size="md"
-            tooltipPos="right"
-            label="Déconnexion"
-            onClick={handleLogout}
-          >
-            <LogOut className="w-4 h-4" />
-          </IconButton>
-        </div>
-      </aside>
-
-      {/* En-tête Mobile Minimal Sticky (le menu principal est en bas) */}
-      <header className="md:hidden bg-[#0F131A]/95 backdrop-blur-md border-b border-[#1F2733] px-3.5 h-14 flex items-center justify-between gap-2 sticky top-0 z-30">
+      {/* En-tête Mobile Minimal Liquid Glass Sticky */}
+      <header className="md:hidden liquid-glass-bar px-3.5 h-14 flex items-center justify-between gap-2 sticky top-0 z-30">
         <button
           type="button"
           onClick={() => {
@@ -2150,22 +2016,22 @@ export default function App() {
           }}
           className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
         >
-          <div className="w-9 h-9 rounded-xl bg-[#19202B] border border-[#2B3647] flex items-center justify-center shrink-0">
-            <Crown className="w-4 h-4 text-[#D4A853]" />
+          <div className="w-9 h-9 rounded-xl bg-[#171C26] border border-[#D4A853]/30 flex items-center justify-center shrink-0">
+            <ChessCrest className="w-5 h-5 text-[#D4A853]" />
           </div>
           <div className="min-w-0">
-            <div className="font-display text-sm font-bold text-[#F1F4F8] truncate leading-tight">
+            <div className="font-display text-sm font-semibold text-[#F3F5F8] truncate leading-tight">
               {activeSectionMeta[activeTab].title}
             </div>
-            <div className="text-[10px] font-mono text-[#9BA7B8] flex items-center gap-1.5 truncate">
+            <div className="text-[10px] font-mono text-[#8F9CB0] flex items-center gap-1.5 truncate">
               <span className="text-emerald-400 font-bold">
                 Std {dashboardStats.currentStd}
               </span>
-              <span className="text-[#475569]">·</span>
+              <span className="text-[#3A4558]">·</span>
               <span className="text-[#D4A853]">
                 Rap {dashboardStats.currentRapid}
               </span>
-              <span className="text-[#475569]">·</span>
+              <span className="text-[#3A4558]">·</span>
               <span className="text-sky-400">
                 Blz {dashboardStats.currentBlitz}
               </span>
@@ -2230,7 +2096,7 @@ export default function App() {
             type="button"
             onClick={() => setIsProfileModalOpen(true)}
             aria-label="Profil joueur"
-            className="w-8 h-8 rounded-lg bg-[#19202B] border border-[#2B3647] flex items-center justify-center cursor-pointer"
+            className="w-8 h-8 rounded-lg bg-[#171C26] border border-[#242C3B] flex items-center justify-center cursor-pointer"
           >
             <FederationFlag code={profile?.federation || 'FRA'} size="xs" />
           </button>
@@ -2238,43 +2104,43 @@ export default function App() {
       </header>
 
       {/* Zone Principale de Contenu à Droite */}
-      <div className="flex-1 min-w-0 md:pl-[76px] flex flex-col justify-between min-h-screen">
+      <div className="flex-1 min-w-0 md:pl-[76px] xl:pl-[236px] flex flex-col justify-between min-h-screen">
         <div>
-          {/* Barre Contextuelle Sticky (Desktop) */}
-          <header className="hidden md:flex h-14 border-b border-[#1F2733] bg-[#0B0E12]/90 backdrop-blur-md sticky top-0 z-20 px-7 lg:px-10 items-center justify-between gap-4">
+          {/* Barre Contextuelle Liquid Glass Sticky (Desktop) */}
+          <header className="hidden md:flex h-14 liquid-glass-bar sticky top-0 z-20 px-7 lg:px-10 items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
-              <h2 className="font-display text-sm font-bold text-[#F1F4F8] tracking-tight truncate">
+              <h2 className="font-display text-base font-semibold text-[#F3F5F8] tracking-tight truncate">
                 {activeSectionMeta[activeTab].title}
               </h2>
-              <span className="text-[#334155]" aria-hidden="true">
+              <span className="text-[#3A4558]" aria-hidden="true">
                 /
               </span>
-              <span className="text-xs text-[#9BA7B8] truncate">
+              <span className="text-xs text-[#8F9CB0] truncate">
                 {activeSectionMeta[activeTab].subtitle}
               </span>
             </div>
 
             <div className="flex items-center gap-3 shrink-0">
-              <div className="hidden lg:flex items-center gap-2 text-xs font-mono text-[#9BA7B8]">
+              <div className="hidden lg:flex items-center gap-2 text-xs font-mono text-[#8F9CB0]">
                 <FederationFlag code={profile?.federation || 'FRA'} size="xs" />
-                <span className="text-[#F1F4F8] font-semibold">
+                <span className="text-[#F3F5F8] font-semibold">
                   {profile?.displayName || 'Profil'}
                 </span>
-                <span className="text-[#475569]">·</span>
+                <span className="text-[#3A4558]">·</span>
                 <span className="text-emerald-400 font-bold">
                   Std {dashboardStats.currentStd}
                 </span>
-                <span className="text-[#475569]">·</span>
+                <span className="text-[#3A4558]">·</span>
                 <span className="text-[#D4A853]">
                   Rap {dashboardStats.currentRapid}
                 </span>
-                <span className="text-[#475569]">·</span>
+                <span className="text-[#3A4558]">·</span>
                 <span className="text-sky-400">
                   Blz {dashboardStats.currentBlitz}
                 </span>
               </div>
 
-              <div className="h-4 w-px bg-[#1F2733] hidden lg:block" />
+              <div className="h-4 w-px bg-[#202734] hidden lg:block" />
 
               <div className="flex items-center gap-1.5">
                 <IconButton
@@ -2327,11 +2193,11 @@ export default function App() {
             </div>
           </header>
 
-          <main className="max-w-[1280px] w-full mx-auto px-3 sm:px-7 lg:px-10 py-4 sm:py-6 space-y-5 sm:space-y-6">
-            {/* BANNIÈRE VERROU LECTURE SEULE (ANTI-FAUSSE MANIP) */}
+          <main className="max-w-[1280px] w-full mx-auto px-3 sm:px-7 lg:px-10 py-5 sm:py-7 space-y-6">
+            {/* BANNIÈRE VERROU LECTURE SEULE */}
             {isReadOnlyLock && (
-              <div className="p-3.5 bg-[#D4A853]/12 border border-[#D4A853]/40 rounded-xl flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-2.5 text-[#F1F4F8]">
+              <div className="p-3.5 bg-[#D4A853]/10 border border-[#D4A853]/35 rounded-xl flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-2.5 text-[#F3F5F8]">
                   <Lock className="w-4 h-4 text-[#D4A853] shrink-0" />
                   <span>
                     <strong className="text-[#D4A853]">
@@ -2343,7 +2209,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleToggleReadOnlyLock}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#D4A853] hover:bg-[#c59a45] text-[#0B0E12] font-bold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#D4A853] hover:bg-[#E1B968] text-[#110D05] font-bold transition-colors cursor-pointer"
                 >
                   <Unlock className="w-3.5 h-3.5" />
                   <span>Déverrouiller l’édition</span>
@@ -2351,10 +2217,10 @@ export default function App() {
               </div>
             )}
 
-            {/* BANNIÈRE FILE DE SECOURS HORS-LIGNE (MODIFICATIONS NON ENVOYÉES VERS FIREBASE) */}
+            {/* BANNIÈRE FILE DE SECOURS HORS-LIGNE */}
             {(pendingSync.fide.pending || pendingSync.friendly.pending) && (
-              <div className="p-4 bg-[#D4A853]/15 border border-[#D4A853]/50 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                <div className="flex items-start gap-2.5 text-[#F1F4F8]">
+              <div className="p-4 bg-[#D4A853]/12 border border-[#D4A853]/45 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="flex items-start gap-2.5 text-[#F3F5F8]">
                   <ShieldAlert className="w-4 h-4 text-[#D4A853] shrink-0 mt-0.5" />
                   <div>
                     <div className="font-bold text-[#D4A853]">
@@ -2369,7 +2235,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => handleExportBackupFile('combined')}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#19202B] border border-[#2B3647] text-[#F1F4F8] font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#171C26] border border-[#2A3344] text-[#F3F5F8] font-semibold cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Sauvegarde .JSON</span>
@@ -2393,7 +2259,7 @@ export default function App() {
                         });
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#06130E] font-bold cursor-pointer disabled:opacity-50"
                   >
                     <UploadCloud className="w-3.5 h-3.5" />
                     <span>Réessayer l’envoi Firebase</span>
@@ -2419,7 +2285,7 @@ export default function App() {
               </div>
             )}
 
-            {/* Bannière si la base Firebase Firestore est vide (propose migration JSONBin / cache local / exemple) */}
+            {/* Bannière si la base Firebase Firestore est vide */}
             {initialLoadComplete &&
               !isLoading &&
               activeTab !== 'friendly' &&
@@ -2427,9 +2293,9 @@ export default function App() {
               games.length === 0 &&
               tournaments.length === 0 &&
               ratingHistory.length === 0 && (
-                <div className="bg-[#131820] border border-[#D4A853]/35 rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="bg-[#11151C] border border-[#D4A853]/35 rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="space-y-1 max-w-2xl">
-                    <h2 className="font-display text-sm font-bold text-[#F1F4F8] flex items-center gap-2">
+                    <h2 className="font-display text-base font-semibold text-[#F3F5F8] flex items-center gap-2">
                       <Flame className="w-4 h-4 text-[#D4A853]" />
                       Base Firebase Cloud Firestore prête ({firebaseUser.email || currentUid})
                     </h2>
@@ -2456,11 +2322,11 @@ export default function App() {
                       type="button"
                       disabled={isAnySyncing}
                       onClick={() => handleMigrateFromLegacyJsonBin({ mode: 'merge' })}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#06130E] text-xs font-bold cursor-pointer disabled:opacity-50"
                     >
                       <UploadCloud
                         className={`w-3.5 h-3.5 ${
-                          isMigratingLegacy ? 'animate-pulse' : ''
+                          isMigratingLegacy ? 'opacity-70' : ''
                         }`}
                       />
                       <span>
@@ -2497,157 +2363,175 @@ export default function App() {
             {/* ONGLET 1 : DASHBOARD CLASSÉ FIDE */}
             {activeTab === 'dashboard' && (
               <div className="space-y-6">
-                {/* Carte Principale du Joueur */}
-                <div className="bg-[#131820] border border-[#232C3A] rounded-2xl p-6 space-y-5">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#232C3A] pb-5">
-                    <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#9BA7B8] font-mono">
-                        <FederationFlag
-                          code={profile?.federation || 'FRA'}
-                          size="sm"
-                          showCode
-                        />
-                        <span className="text-[#334155]" aria-hidden="true">
-                          ·
-                        </span>
-                        <span>
-                          FIDE{' '}
-                          <strong className="text-[#F1F4F8]">
-                            {profile?.fideId || '—'}
-                          </strong>
-                        </span>
-                        <span className="text-[#334155]" aria-hidden="true">
-                          ·
-                        </span>
-                        <span>
-                          FFE{' '}
-                          <strong className="text-[#F1F4F8]">
-                            {profile?.ffeId || '—'}
-                          </strong>
-                        </span>
-                        <span className="text-[#334155]" aria-hidden="true">
-                          ·
-                        </span>
-                        <span className="text-[#D4A853]">
-                          K={profile?.kFactor || 20}
-                        </span>
-                        {profile?.club && (
-                          <>
-                            <span className="text-[#334155]" aria-hidden="true">
-                              ·
-                            </span>
-                            <span className="font-sans text-[#CBD5E1]">
-                              {profile.club}
-                            </span>
-                          </>
-                        )}
-                      </div>
-                      <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#F1F4F8] tracking-tight">
-                        {profile?.displayName || 'Mon Profil Échecs'}
-                      </h1>
-                    </div>
+                {/* Héro Joueur Atelier & Bandeau KPI Sans Cartes Imbriquées */}
+                <div className="bg-[#11151C] border border-[#202734] rounded-2xl overflow-hidden">
+                  <div className="relative p-6 sm:p-8 overflow-hidden">
+                    {!bannerImgFailed ? (
+                      <img
+                        src={chessDashboardBannerImg}
+                        alt="Cavalier Staunton en bronze sur échiquier sombre"
+                        referrerPolicy="no-referrer"
+                        onError={() => setBannerImgFailed(true)}
+                        className="absolute inset-0 w-full h-full object-cover object-right opacity-65"
+                      />
+                    ) : (
+                      <div className="absolute inset-0 chess-grid-subtle" />
+                    )}
+                    <div
+                      className="absolute inset-0 bg-gradient-to-r from-[#11151C] via-[#11151C]/90 to-[#11151C]/45"
+                      aria-hidden="true"
+                    />
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <IconButton
-                        variant="primary"
-                        size="lg"
-                        label="Enregistrer un tournoi ou une partie"
-                        onClick={() => setActiveTab('tournaments')}
-                      >
-                        <Plus className="w-5 h-5" />
-                      </IconButton>
-                      <IconButton
-                        variant="surface"
-                        size="lg"
-                        label="Ouvrir les Parties Amicales"
-                        badge={friendlyGames.length}
-                        onClick={() => setActiveTab('friendly')}
-                      >
-                        <Coffee className="w-5 h-5 text-[#D4A853]" />
-                      </IconButton>
-                      <IconButton
-                        variant="surface"
-                        size="lg"
-                        label="Modifier mon profil joueur"
-                        onClick={() => setIsProfileModalOpen(true)}
-                      >
-                        <UserCheck className="w-5 h-5" />
-                      </IconButton>
+                    <div className="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-5">
+                      <div className="space-y-2 max-w-2xl">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-[#9BA7B8] font-mono">
+                          <FederationFlag
+                            code={profile?.federation || 'FRA'}
+                            size="sm"
+                            showCode
+                          />
+                          <span className="text-[#3A4558]" aria-hidden="true">
+                            ·
+                          </span>
+                          <span>
+                            FIDE{' '}
+                            <strong className="text-[#F3F5F8]">
+                              {profile?.fideId || '—'}
+                            </strong>
+                          </span>
+                          <span className="text-[#3A4558]" aria-hidden="true">
+                            ·
+                          </span>
+                          <span>
+                            FFE{' '}
+                            <strong className="text-[#F3F5F8]">
+                              {profile?.ffeId || '—'}
+                            </strong>
+                          </span>
+                          <span className="text-[#3A4558]" aria-hidden="true">
+                            ·
+                          </span>
+                          <span className="text-[#D4A853]">
+                            K={profile?.kFactor || 20}
+                          </span>
+                          {profile?.club && (
+                            <>
+                              <span className="text-[#3A4558]" aria-hidden="true">
+                                ·
+                              </span>
+                              <span className="font-sans text-[#CBD5E1]">
+                                {profile.club}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                        <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#F3F5F8] tracking-tight leading-tight">
+                          {profile?.displayName || 'Mon Profil Échecs'}
+                        </h1>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <IconButton
+                          variant="primary"
+                          size="lg"
+                          label="Enregistrer un tournoi ou une partie"
+                          onClick={() => setActiveTab('tournaments')}
+                        >
+                          <Plus className="w-5 h-5" />
+                        </IconButton>
+                        <IconButton
+                          variant="surface"
+                          size="lg"
+                          label="Ouvrir les Parties Amicales"
+                          badge={friendlyGames.length}
+                          onClick={() => setActiveTab('friendly')}
+                        >
+                          <Coffee className="w-5 h-5 text-[#D4A853]" />
+                        </IconButton>
+                        <IconButton
+                          variant="surface"
+                          size="lg"
+                          label="Modifier mon profil joueur"
+                          onClick={() => setIsProfileModalOpen(true)}
+                        >
+                          <UserCheck className="w-5 h-5" />
+                        </IconButton>
+                      </div>
                     </div>
                   </div>
 
-                  {/* Les 6 Indicateurs Clés du Dashboard (Obsidian Matte) */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 font-mono tabular-nums">
-                    <div className="p-4 bg-[#19202B] border border-[#263142] rounded-xl hover:border-emerald-500/40 transition-colors">
-                      <div className="text-[11px] font-sans font-semibold uppercase tracking-wider text-[#9BA7B8]">
+                  {/* Bandeau 6 KPI divisé par des lignes fines (zéro boîtes imbriquées) */}
+                  <div className="border-t border-[#202734] bg-[#0D1016]/65 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-y sm:divide-y-0 lg:divide-x divide-[#202734] font-mono tabular-nums">
+                    <div className="p-4 sm:p-5">
+                      <div className="font-sans text-xs font-medium text-[#8F9CB0]">
                         Elo Classique
                       </div>
-                      <div className="text-2xl font-bold text-emerald-400 mt-1.5">
+                      <div className="text-2xl font-bold text-emerald-400 mt-1">
                         {dashboardStats.currentStd}
                       </div>
-                      <div className="text-[11px] font-sans text-[#6C788B] mt-1">
-                        Cible :{' '}
+                      <div className="text-[11px] font-sans text-[#697588] mt-1">
+                        Objectif{' '}
                         <span className="font-mono text-[#D4A853]">
                           {profile?.targetElo || 2000}
                         </span>
                       </div>
                     </div>
 
-                    <div className="p-4 bg-[#19202B] border border-[#263142] rounded-xl hover:border-[#D4A853]/40 transition-colors">
-                      <div className="text-[11px] font-sans font-semibold uppercase tracking-wider text-[#9BA7B8]">
+                    <div className="p-4 sm:p-5 border-l border-[#202734] sm:border-l-0">
+                      <div className="font-sans text-xs font-medium text-[#8F9CB0]">
                         Elo Rapide
                       </div>
-                      <div className="text-2xl font-bold text-[#D4A853] mt-1.5">
+                      <div className="text-2xl font-bold text-[#D4A853] mt-1">
                         {dashboardStats.currentRapid}
                       </div>
-                      <div className="text-[11px] font-sans text-[#6C788B] mt-1">
-                        Cadence 10-25m
+                      <div className="text-[11px] font-sans text-[#697588] mt-1">
+                        Cadence 10–25 min
                       </div>
                     </div>
 
-                    <div className="p-4 bg-[#19202B] border border-[#263142] rounded-xl hover:border-sky-400/40 transition-colors">
-                      <div className="text-[11px] font-sans font-semibold uppercase tracking-wider text-[#9BA7B8]">
+                    <div className="p-4 sm:p-5">
+                      <div className="font-sans text-xs font-medium text-[#8F9CB0]">
                         Elo Blitz
                       </div>
-                      <div className="text-2xl font-bold text-sky-400 mt-1.5">
+                      <div className="text-2xl font-bold text-sky-400 mt-1">
                         {dashboardStats.currentBlitz}
                       </div>
-                      <div className="text-[11px] font-sans text-[#6C788B] mt-1">
-                        Cadence 3-5m
+                      <div className="text-[11px] font-sans text-[#697588] mt-1">
+                        Cadence 3–5 min
                       </div>
                     </div>
 
-                    <div className="p-4 bg-[#19202B] border border-[#263142] rounded-xl hover:border-[#36445A] transition-colors">
-                      <div className="text-[11px] font-sans font-semibold uppercase tracking-wider text-[#9BA7B8]">
-                        Victoires
+                    <div className="p-4 sm:p-5 border-l border-[#202734] sm:border-l-0">
+                      <div className="font-sans text-xs font-medium text-[#8F9CB0]">
+                        Taux de victoires
                       </div>
-                      <div className="text-2xl font-bold text-[#F1F4F8] mt-1.5">
+                      <div className="text-2xl font-bold text-[#F3F5F8] mt-1">
                         {dashboardStats.winPct}%
                       </div>
-                      <div className="text-[11px] font-mono text-[#9BA7B8] mt-1">
+                      <div className="text-[11px] font-mono text-[#8F9CB0] mt-1">
                         +{dashboardStats.wins} · ={dashboardStats.draws} · -
                         {dashboardStats.losses}
                       </div>
                     </div>
 
-                    <div className="p-4 bg-[#19202B] border border-[#263142] rounded-xl hover:border-[#36445A] transition-colors">
-                      <div className="text-[11px] font-sans font-semibold uppercase tracking-wider text-[#9BA7B8]">
+                    <div className="p-4 sm:p-5">
+                      <div className="font-sans text-xs font-medium text-[#8F9CB0]">
                         Perf. FIDE
                       </div>
-                      <div className="text-2xl font-bold text-[#F1F4F8] mt-1.5">
+                      <div className="text-2xl font-bold text-[#F3F5F8] mt-1">
                         {dashboardStats.globalPerf || '—'}
                       </div>
-                      <div className="text-[11px] font-sans text-[#6C788B] mt-1">
+                      <div className="text-[11px] font-sans text-[#697588] mt-1">
                         Sur {dashboardStats.totalGames} parties
                       </div>
                     </div>
 
-                    <div className="p-4 bg-[#19202B] border border-[#263142] rounded-xl hover:border-[#36445A] transition-colors">
-                      <div className="text-[11px] font-sans font-semibold uppercase tracking-wider text-[#9BA7B8]">
+                    <div className="p-4 sm:p-5 border-l border-[#202734] sm:border-l-0">
+                      <div className="font-sans text-xs font-medium text-[#8F9CB0]">
                         Bilan Net
                       </div>
                       <div
-                        className={`text-2xl font-bold mt-1.5 ${
+                        className={`text-2xl font-bold mt-1 ${
                           dashboardStats.netEloTotal >= 0
                             ? 'text-emerald-400'
                             : 'text-rose-400'
@@ -2657,7 +2541,7 @@ export default function App() {
                           ? `+${dashboardStats.netEloTotal.toFixed(1)}`
                           : dashboardStats.netEloTotal.toFixed(1)}
                       </div>
-                      <div className="text-[11px] font-sans text-[#6C788B] mt-1">
+                      <div className="text-[11px] font-sans text-[#697588] mt-1">
                         Variation cumulée
                       </div>
                     </div>
@@ -2665,14 +2549,14 @@ export default function App() {
                 </div>
 
                 {/* Graphique d'évolution mensuelle sur le Dashboard */}
-                <div className="bg-[#131820] border border-[#232C3A] rounded-2xl p-6 space-y-4">
+                <div className="bg-[#11151C] border border-[#202734] rounded-2xl p-6 space-y-5">
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <h2 className="font-display text-base font-bold text-[#F1F4F8]">
+                      <h2 className="font-display text-lg font-semibold text-[#F3F5F8]">
                         Évolution mensuelle du classement Elo
                       </h2>
-                      <p className="text-xs text-[#9BA7B8]">
-                        Suivi comparatif des trois cadences (Classique, Rapide et Blitz).
+                      <p className="text-xs text-[#8F9CB0]">
+                        Suivi comparatif des trois cadences officielles (Classique, Rapide et Blitz).
                       </p>
                     </div>
                     <IconButton
@@ -2694,11 +2578,11 @@ export default function App() {
                 {/* Résumé des Derniers Tournois & Principaux Adversaires */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                   {/* Derniers Tournois */}
-                  <div className="lg:col-span-7 bg-[#131820] border border-[#232C3A] rounded-2xl overflow-hidden">
-                    <div className="px-5 py-3.5 border-b border-[#232C3A] bg-[#19202B]/70 flex items-center justify-between">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-[#CBD5E1] flex items-center gap-2">
+                  <div className="lg:col-span-7 bg-[#11151C] border border-[#202734] rounded-2xl overflow-hidden">
+                    <div className="px-5 py-3.5 atelier-header-strip flex items-center justify-between">
+                      <h3 className="font-display text-sm font-semibold text-[#F3F5F8] flex items-center gap-2">
                         <Trophy className="w-4 h-4 text-[#D4A853]" />
-                        Tournois Classés Récents ({tournaments.length})
+                        Tournois classés récents ({tournaments.length})
                       </h3>
                       <IconButton
                         variant="ghost"
@@ -2711,11 +2595,11 @@ export default function App() {
                     </div>
 
                     {tournaments.length === 0 ? (
-                      <div className="p-8 text-center text-xs text-[#6C788B]">
+                      <div className="p-8 text-center text-xs text-[#697588]">
                         Aucun tournoi enregistré.
                       </div>
                     ) : (
-                      <div className="divide-y divide-[#232C3A] text-xs">
+                      <div className="divide-y divide-[#202734] text-xs">
                         {tournaments
                           .slice()
                           .sort((a, b) => b.startDate.localeCompare(a.startDate))
@@ -2752,15 +2636,15 @@ export default function App() {
                                   setSelectedTournamentFilter(t.id);
                                   setActiveTab('games');
                                 }}
-                                className="p-4 hover:bg-[#19202B] cursor-pointer flex items-center justify-between gap-4 transition-colors"
+                                className="p-4 hover:bg-[#171C26] cursor-pointer flex items-center justify-between gap-4 transition-colors"
                               >
                                 <div className="min-w-0">
-                                  <div className="font-semibold text-[#F1F4F8] truncate">
+                                  <div className="font-semibold text-[#F3F5F8] truncate">
                                     {t.name}
                                   </div>
-                                  <div className="text-[11px] text-[#9BA7B8] mt-0.5 flex flex-wrap items-center gap-1.5">
+                                  <div className="text-[11px] text-[#8F9CB0] mt-0.5 flex flex-wrap items-center gap-1.5">
                                     <span>{t.location}</span>
-                                    <span className="text-[#475569]">·</span>
+                                    <span className="text-[#3A4558]">·</span>
                                     <span className="text-[#CBD5E1]">
                                       {t.timeControl === 'Standard'
                                         ? 'Classique'
@@ -2770,7 +2654,7 @@ export default function App() {
                                     </span>
                                     {t.finalRank ? (
                                       <>
-                                        <span className="text-[#475569]">·</span>
+                                        <span className="text-[#3A4558]">·</span>
                                         <span className="font-mono text-[#D4A853]">
                                           {t.finalRank}e
                                           {t.totalPlayers
@@ -2783,7 +2667,7 @@ export default function App() {
                                 </div>
 
                                 <div className="text-right font-mono shrink-0">
-                                  <div className="font-bold text-[#F1F4F8]">
+                                  <div className="font-bold text-[#F3F5F8]">
                                     {score}/{tGames.length}{' '}
                                     <span
                                       className={
@@ -2795,8 +2679,8 @@ export default function App() {
                                       ({netElo >= 0 ? `+${netElo}` : netElo})
                                     </span>
                                   </div>
-                                  <div className="text-[11px] text-[#6C788B]">
-                                    Perf : {perf || '—'}
+                                  <div className="text-[11px] text-[#697588]">
+                                    Perf {perf || '—'}
                                   </div>
                                 </div>
                               </div>
@@ -2807,11 +2691,11 @@ export default function App() {
                   </div>
 
                   {/* Derniers Joueurs Affrontés */}
-                  <div className="lg:col-span-5 bg-[#131820] border border-[#232C3A] rounded-2xl overflow-hidden">
-                    <div className="px-5 py-3.5 border-b border-[#232C3A] bg-[#19202B]/70 flex items-center justify-between">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-[#CBD5E1] flex items-center gap-2">
+                  <div className="lg:col-span-5 bg-[#11151C] border border-[#202734] rounded-2xl overflow-hidden">
+                    <div className="px-5 py-3.5 atelier-header-strip flex items-center justify-between">
+                      <h3 className="font-display text-sm font-semibold text-[#F3F5F8] flex items-center gap-2">
                         <Users className="w-4 h-4 text-emerald-400" />
-                        Joueurs Affrontés ({opponents.length})
+                        Joueurs affrontés ({opponents.length})
                       </h3>
                       <IconButton
                         variant="ghost"
@@ -2827,11 +2711,11 @@ export default function App() {
                     </div>
 
                     {opponents.length === 0 ? (
-                      <div className="p-8 text-center text-xs text-[#6C788B]">
+                      <div className="p-8 text-center text-xs text-[#697588]">
                         Aucun adversaire enregistré.
                       </div>
                     ) : (
-                      <div className="divide-y divide-[#232C3A] text-xs">
+                      <div className="divide-y divide-[#202734] text-xs">
                         {opponents.slice(0, 5).map((opp) => {
                           const oppGames = games.filter(
                             (g) =>
@@ -2879,10 +2763,10 @@ export default function App() {
                                 setSelectedOpponentId(opp.id);
                                 setActiveTab('players');
                               }}
-                              className="p-4 hover:bg-[#19202B] cursor-pointer flex items-center justify-between gap-4 transition-colors"
+                              className="p-4 hover:bg-[#171C26] cursor-pointer flex items-center justify-between gap-4 transition-colors"
                             >
                               <div className="min-w-0">
-                                <div className="font-semibold text-[#F1F4F8] flex items-center gap-2 min-w-0">
+                                <div className="font-semibold text-[#F3F5F8] flex items-center gap-2 min-w-0">
                                   <FederationFlag
                                     code={opp.federation || 'FRA'}
                                     size="xs"
@@ -2901,18 +2785,18 @@ export default function App() {
                                     </span>
                                   )}
                                 </div>
-                                <div className="text-[11px] font-mono text-[#9BA7B8] mt-1 flex flex-wrap items-center gap-2">
+                                <div className="text-[11px] font-mono text-[#8F9CB0] mt-1 flex flex-wrap items-center gap-2">
                                   <span>
                                     Std{' '}
                                     {stdUnknown
                                       ? '?'
                                       : opp.standardElo || opp.elo}
                                   </span>
-                                  <span className="text-[#475569]">·</span>
+                                  <span className="text-[#3A4558]">·</span>
                                   <span>
                                     Rap {rapidUnknown ? '?' : opp.rapidElo}
                                   </span>
-                                  <span className="text-[#475569]">·</span>
+                                  <span className="text-[#3A4558]">·</span>
                                   <span>
                                     Blz {blitzUnknown ? '?' : opp.blitzElo}
                                   </span>
@@ -2920,10 +2804,10 @@ export default function App() {
                               </div>
 
                               <div className="text-right font-mono shrink-0">
-                                <div className="font-bold text-[#F1F4F8]">
+                                <div className="font-bold text-[#F3F5F8]">
                                   {winRate}%
                                 </div>
-                                <div className="text-[11px] text-[#6C788B]">
+                                <div className="text-[11px] text-[#697588]">
                                   +{wins} · ={draws} · -{losses}
                                 </div>
                               </div>
@@ -3170,8 +3054,8 @@ export default function App() {
           </main>
         </div>
 
-        {/* Footer discret Obsidian (avec marge basse mobile pour ne pas être masqué par la bottom bar) */}
-        <footer className="mt-10 border-t border-[#1F2733] bg-[#0F131A] px-4 sm:px-8 pt-4 pb-24 md:py-4 text-xs text-[#6C788B] flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+        {/* Footer discret Obsidian */}
+        <footer className="mt-10 border-t border-[#202734] bg-[#0D1016] px-4 sm:px-8 pt-4 pb-24 md:py-4 text-xs text-[#697588] flex flex-wrap items-center justify-between gap-2 sm:gap-4">
           <div className="font-mono text-[11px] truncate max-w-full">
             FIDE Chess Ledger · Cloud Firestore ({firebaseUser.email || currentUid})
           </div>
@@ -3184,244 +3068,41 @@ export default function App() {
         </footer>
       </div>
 
-      {/* MENU FIXE EN BAS SUR TÉLÉPHONE (Bottom Tab Bar) */}
-      <nav
-        aria-label="Menu principal mobile"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0F131A]/95 backdrop-blur-lg border-t border-[#1F2733] pb-safe shadow-[0_-8px_28px_rgba(0,0,0,0.45)]"
-      >
-        <div className="grid grid-cols-6 items-stretch">
-          {(
-            [
-              { id: 'dashboard', shortLabel: 'Accueil', icon: LayoutDashboard },
-              {
-                id: 'tournaments',
-                shortLabel: 'Tournois',
-                icon: Trophy,
-                badge: tournaments.length > 0 ? tournaments.length : undefined,
-              },
-              {
-                id: 'games',
-                shortLabel: 'Parties',
-                icon: Swords,
-                badge: games.length > 0 ? games.length : undefined,
-              },
-              {
-                id: 'players',
-                shortLabel: 'Joueurs',
-                icon: Users,
-                badge: opponents.length > 0 ? opponents.length : undefined,
-              },
-              { id: 'statistics', shortLabel: 'Stats', icon: TrendingUp },
-            ] as {
-              id: ActiveTab;
-              shortLabel: string;
-              icon: React.ComponentType<{ className?: string }>;
-              badge?: number;
-            }[]
-          ).map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id && !isMobileMoreOpen;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  if (item.id === 'players') setSelectedOpponentId(null);
-                  setActiveTab(item.id);
-                  setIsMobileMoreOpen(false);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className={`relative flex flex-col items-center justify-center gap-1 py-2 px-0.5 min-h-[56px] transition-colors cursor-pointer ${
-                  active
-                    ? 'text-emerald-400'
-                    : 'text-[#8C98AA] active:text-[#F1F4F8]'
-                }`}
-              >
-                {active && (
-                  <span className="absolute top-0 w-6 h-0.5 rounded-full bg-emerald-400" />
-                )}
-                <div className="relative">
-                  <Icon className="w-5 h-5" />
-                  {item.badge !== undefined && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[#D4A853] text-[#0B0E12] text-[9px] font-mono font-bold leading-none inline-flex items-center justify-center border border-[#0F131A]">
-                      {item.badge > 99 ? '99+' : item.badge}
-                    </span>
-                  )}
-                </div>
-                <span className="text-[10px] font-semibold tracking-tight truncate max-w-full">
-                  {item.shortLabel}
-                </span>
-              </button>
-            );
-          })}
+      {/* DOCK FLOTTANT LIQUID GLASS SUR TÉLÉPHONE (Glissable au doigt) */}
+      <MobileLiquidDock
+        activeTab={activeTab}
+        isMoreOpen={isMobileMoreOpen}
+        tournamentsCount={tournaments.length}
+        gamesCount={games.length}
+        opponentsCount={opponents.length}
+        deletedVaultCount={deletedVault.length}
+        onSelectTab={(tab) => {
+          if (tab === 'players') setSelectedOpponentId(null);
+          setActiveTab(tab);
+        }}
+        onToggleMore={(force) =>
+          setIsMobileMoreOpen((prev) => (force !== undefined ? force : !prev))
+        }
+      />
 
-          <button
-            type="button"
-            onClick={() => setIsMobileMoreOpen((prev) => !prev)}
-            className={`relative flex flex-col items-center justify-center gap-1 py-2 px-0.5 min-h-[56px] transition-colors cursor-pointer ${
-              isMobileMoreOpen ||
-              activeTab === 'friendly' ||
-              activeTab === 'settings'
-                ? 'text-[#D4A853]'
-                : 'text-[#8C98AA] active:text-[#F1F4F8]'
-            }`}
-          >
-            {(isMobileMoreOpen ||
-              activeTab === 'friendly' ||
-              activeTab === 'settings') && (
-              <span className="absolute top-0 w-6 h-0.5 rounded-full bg-[#D4A853]" />
-            )}
-            <div className="relative">
-              <MoreHorizontal className="w-5 h-5" />
-              {deletedVault.length > 0 && (
-                <span className="absolute -top-1.5 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-mono font-bold leading-none inline-flex items-center justify-center border border-[#0F131A]">
-                  {deletedVault.length}
-                </span>
-              )}
-            </div>
-            <span className="text-[10px] font-semibold tracking-tight">
-              Plus
-            </span>
-          </button>
-        </div>
-      </nav>
-
-      {/* TIROIR MOBILE "PLUS" (Amical, Paramètres, Profil, Déconnexion) */}
-      {isMobileMoreOpen && (
-        <div
-          className="md:hidden fixed inset-0 z-50 flex flex-col justify-end bg-black/70 backdrop-blur-xs"
-          onClick={() => setIsMobileMoreOpen(false)}
-        >
-          <div
-            className="bg-[#131820] border-t border-[#2B3647] rounded-t-3xl p-5 pb-safe space-y-4 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="w-10 h-1 rounded-full bg-[#323E52] mx-auto" />
-
-            <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#19202B] border border-[#263142]">
-              <div className="flex items-center gap-3 min-w-0">
-                <FederationFlag code={profile?.federation || 'FRA'} size="md" />
-                <div className="min-w-0">
-                  <div className="font-display font-bold text-sm text-[#F1F4F8] truncate">
-                    {profile?.displayName || 'Mon Profil FIDE'}
-                  </div>
-                  <div className="text-[11px] font-mono text-[#9BA7B8] mt-0.5">
-                    Std <span className="text-emerald-400 font-bold">{dashboardStats.currentStd}</span> · Rap{' '}
-                    <span className="text-[#D4A853] font-bold">{dashboardStats.currentRapid}</span> · Blz{' '}
-                    <span className="text-sky-400 font-bold">{dashboardStats.currentBlitz}</span>
-                  </div>
-                </div>
-              </div>
-              <IconButton
-                variant="surface"
-                size="sm"
-                label="Modifier mon profil"
-                onClick={() => {
-                  setIsMobileMoreOpen(false);
-                  setIsProfileModalOpen(true);
-                }}
-              >
-                <UserCheck className="w-4 h-4 text-emerald-400" />
-              </IconButton>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5 text-xs">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab('friendly');
-                  setIsMobileMoreOpen(false);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className={`p-3.5 rounded-2xl border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                  activeTab === 'friendly'
-                    ? 'bg-[#D4A853]/15 border-[#D4A853]/40 text-[#F1F4F8]'
-                    : 'bg-[#19202B] border-[#263142] text-[#CBD5E1]'
-                }`}
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Coffee className="w-4 h-4 text-[#D4A853] shrink-0" />
-                  <div className="min-w-0">
-                    <div className="font-bold truncate">Amical</div>
-                    <div className="text-[10px] text-[#6C788B]">
-                      {friendlyGames.length} partie(s)
-                    </div>
-                  </div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab('settings');
-                  setIsMobileMoreOpen(false);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className={`p-3.5 rounded-2xl border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                  activeTab === 'settings'
-                    ? 'bg-emerald-500/15 border-emerald-500/40 text-[#F1F4F8]'
-                    : 'bg-[#19202B] border-[#263142] text-[#CBD5E1]'
-                }`}
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Settings className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <div className="min-w-0">
-                    <div className="font-bold truncate">Paramètres</div>
-                    <div className="text-[10px] text-[#6C788B]">
-                      Firebase & Cache
-                    </div>
-                  </div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                disabled={isAnySyncing}
-                onClick={() => {
-                  refreshFromFirestore(
-                    activeTab === 'friendly' ? 'friendly' : 'fide'
-                  );
-                  setIsMobileMoreOpen(false);
-                }}
-                className="p-3.5 rounded-2xl border bg-[#19202B] border-[#263142] text-[#CBD5E1] text-left flex items-center gap-2.5 cursor-pointer disabled:opacity-50"
-              >
-                <RefreshCw
-                  className={`w-4 h-4 text-sky-400 shrink-0 ${
-                    isAnySyncing ? 'animate-spin' : ''
-                  }`}
-                />
-                <div>
-                  <div className="font-bold">Synchroniser</div>
-                  <div className="text-[10px] text-[#6C788B]">Cloud Firestore</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMobileMoreOpen(false);
-                  handleLogout();
-                }}
-                className="p-3.5 rounded-2xl border bg-rose-500/10 border-rose-500/30 text-rose-300 text-left flex items-center gap-2.5 cursor-pointer"
-              >
-                <LogOut className="w-4 h-4 text-rose-400 shrink-0" />
-                <div>
-                  <div className="font-bold">Déconnexion</div>
-                  <div className="text-[10px] text-rose-400/80">Changer de compte</div>
-                </div>
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setIsMobileMoreOpen(false)}
-              className="w-full py-3 rounded-xl bg-[#19202B] border border-[#2B3647] text-xs font-semibold text-[#9BA7B8] cursor-pointer"
-            >
-              Fermer le menu
-            </button>
-          </div>
-        </div>
-      )}
+      {/* TIROIR MOBILE LIQUID GLASS "PLUS" (Glissable vers le bas pour fermer) */}
+      <MobileLiquidMoreSheet
+        isOpen={isMobileMoreOpen}
+        activeTab={activeTab}
+        profile={profile}
+        currentStd={dashboardStats.currentStd}
+        currentRapid={dashboardStats.currentRapid}
+        currentBlitz={dashboardStats.currentBlitz}
+        friendlyGamesCount={friendlyGames.length}
+        isAnySyncing={isAnySyncing}
+        onClose={() => setIsMobileMoreOpen(false)}
+        onSelectTab={(tab) => setActiveTab(tab)}
+        onOpenProfileModal={() => setIsProfileModalOpen(true)}
+        onRefreshCloud={() =>
+          refreshFromFirestore(activeTab === 'friendly' ? 'friendly' : 'fide')
+        }
+        onLogout={handleLogout}
+      />
 
       {isProfileModalOpen && (
         <ProfileModal
@@ -3434,11 +3115,11 @@ export default function App() {
 
       {/* TOAST FLOTTANT ANNULER (UNDO) APRÈS SUPPRESSION */}
       {undoToast && (
-        <div className="fixed bottom-20 md:bottom-5 right-4 left-4 sm:left-auto sm:max-w-md z-50 bg-[#19202B] border border-[#D4A853]/50 rounded-2xl p-3.5 shadow-2xl flex items-center justify-between gap-3 text-xs">
+        <div className="fixed bottom-24 md:bottom-5 right-4 left-4 sm:left-auto sm:max-w-md z-50 liquid-glass-dock border-[#D4A853]/40 rounded-2xl p-3.5 shadow-2xl flex items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2.5 min-w-0">
             <ShieldCheck className="w-4 h-4 text-[#D4A853] shrink-0" />
             <div className="min-w-0">
-              <div className="font-semibold text-[#F1F4F8] truncate">
+              <div className="font-semibold text-[#F3F5F8] truncate">
                 {undoToast.message}
               </div>
               <div className="text-[11px] text-[#9BA7B8]">
@@ -3454,7 +3135,7 @@ export default function App() {
                 setUndoToast(null);
                 await handleRestoreDeletedItem(target);
               }}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#06130E] font-bold cursor-pointer"
             >
               <RotateCcw className="w-3 h-3" />
               <span>Annuler</span>

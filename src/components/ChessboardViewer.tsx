@@ -67,7 +67,12 @@ function canPieceReach(
       }
       if (dc !== 0) return false;
       if (dr === dir && !board[toR][toC]) return true;
-      if (fromR === startRow && dr === 2 * dir && !board[fromR + dir][fromC] && !board[toR][toC]) {
+      if (
+        fromR === startRow &&
+        dr === 2 * dir &&
+        !board[fromR + dir][fromC] &&
+        !board[toR][toC]
+      ) {
         return true;
       }
       return false;
@@ -257,7 +262,9 @@ export const ChessboardViewer: React.FC<ChessboardViewerProps> = ({
       <div className="flex items-center justify-between text-xs text-[#9BA7B8]">
         <span className="font-mono tabular-nums">
           Coup {Math.ceil(step / 2)} / {Math.ceil(moves.length / 2)}{' '}
-          {step > 0 && moves[step - 1] ? `(${step % 2 === 1 ? 'Blancs' : 'Noirs'} : ${moves[step - 1]})` : '(Position initiale)'}
+          {step > 0 && moves[step - 1]
+            ? `· ${step % 2 === 1 ? 'Blancs' : 'Noirs'} : ${moves[step - 1]}`
+            : '· Position initiale'}
         </span>
         <IconButton
           label={`Vue ${flipped ? 'Blancs' : 'Noirs'}`}
@@ -269,62 +276,64 @@ export const ChessboardViewer: React.FC<ChessboardViewerProps> = ({
         </IconButton>
       </div>
 
-      {/* 8x8 Board */}
+      {/* Échiquier Tournoi Ardoise & Ivoire encadré de laiton */}
       <div
-        className={`grid grid-cols-8 border border-[#2B3647] rounded-xl overflow-hidden select-none ${
-          compact ? 'w-56 h-56' : 'w-full max-w-[320px] aspect-square mx-auto'
+        className={`p-1 rounded-2xl bg-[#171C26] border border-[#D4A853]/30 shadow-[0_14px_34px_rgba(0,0,0,0.45)] mx-auto ${
+          compact ? 'w-58 h-58' : 'w-full max-w-[330px] aspect-square'
         }`}
       >
-        {rows.map((r, rIdx) =>
-          cols.map((c, cIdx) => {
-            const isLight = (r + c) % 2 === 0;
-            const piece = currentBoard[r][c];
-            const fileLabel = String.fromCharCode('a'.charCodeAt(0) + c);
-            const rankLabel = String(8 - r);
+        <div className="grid grid-cols-8 w-full h-full rounded-xl overflow-hidden select-none border border-[#242C3B]">
+          {rows.map((r, rIdx) =>
+            cols.map((c, cIdx) => {
+              const isLight = (r + c) % 2 === 0;
+              const piece = currentBoard[r][c];
+              const fileLabel = String.fromCharCode('a'.charCodeAt(0) + c);
+              const rankLabel = String(8 - r);
 
-            return (
-              <div
-                key={`${r}-${c}`}
-                className={`relative flex items-center justify-center ${
-                  isLight ? 'bg-[#D6D9DF]' : 'bg-[#4B5B6E]'
-                }`}
-              >
-                {cIdx === 0 && (
-                  <span
-                    className={`absolute top-0.5 left-1 text-[9px] font-mono leading-none ${
-                      isLight ? 'text-[#4B5B6E]' : 'text-[#D6D9DF]'
-                    }`}
-                  >
-                    {rankLabel}
-                  </span>
-                )}
-                {rIdx === 7 && (
-                  <span
-                    className={`absolute bottom-0.5 right-1 text-[9px] font-mono leading-none ${
-                      isLight ? 'text-[#4B5B6E]' : 'text-[#D6D9DF]'
-                    }`}
-                  >
-                    {fileLabel}
-                  </span>
-                )}
-                {piece && (
-                  <span
-                    className={`text-2xl sm:text-3xl leading-none ${
-                      piece.color === 'w'
-                        ? 'text-white drop-shadow-[0_1px_2px_rgba(11,14,18,0.9)]'
-                        : 'text-[#0B0E12] drop-shadow-[0_1px_1px_rgba(255,255,255,0.3)]'
-                    }`}
-                  >
-                    {PIECE_UNICODE[`${piece.color}${piece.type}`]}
-                  </span>
-                )}
-              </div>
-            );
-          })
-        )}
+              return (
+                <div
+                  key={`${r}-${c}`}
+                  className={`relative flex items-center justify-center ${
+                    isLight ? 'bg-[#DCD6C8]' : 'bg-[#3B4657]'
+                  }`}
+                >
+                  {cIdx === 0 && (
+                    <span
+                      className={`absolute top-0.5 left-1 text-[9px] font-mono font-semibold leading-none ${
+                        isLight ? 'text-[#3B4657]/80' : 'text-[#DCD6C8]/80'
+                      }`}
+                    >
+                      {rankLabel}
+                    </span>
+                  )}
+                  {rIdx === 7 && (
+                    <span
+                      className={`absolute bottom-0.5 right-1 text-[9px] font-mono font-semibold leading-none ${
+                        isLight ? 'text-[#3B4657]/80' : 'text-[#DCD6C8]/80'
+                      }`}
+                    >
+                      {fileLabel}
+                    </span>
+                  )}
+                  {piece && (
+                    <span
+                      className={`text-2xl sm:text-[26px] leading-none ${
+                        piece.color === 'w'
+                          ? 'text-[#FAF7F0] drop-shadow-[0_1px_2px_rgba(9,11,14,0.9)]'
+                          : 'text-[#090B0E] drop-shadow-[0_1px_1px_rgba(255,255,255,0.28)]'
+                      }`}
+                    >
+                      {PIECE_UNICODE[`${piece.color}${piece.type}`]}
+                    </span>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
       </div>
 
-      {/* Controls */}
+      {/* Contrôles tactiles & liste PGN */}
       {moves.length > 0 && (
         <>
           <div className="flex items-center justify-center gap-1.5">
@@ -366,21 +375,20 @@ export const ChessboardViewer: React.FC<ChessboardViewerProps> = ({
             </IconButton>
           </div>
 
-          {/* Interactive Move List */}
-          <div className="max-h-28 overflow-y-auto border border-[#232C3A] rounded-xl p-2.5 bg-[#19202B] font-mono text-xs leading-relaxed">
+          <div className="max-h-28 overflow-y-auto border border-[#202734] rounded-xl p-2.5 bg-[#0D1016] font-mono text-xs leading-relaxed">
             {Array.from({ length: Math.ceil(moves.length / 2) }).map((_, pairIdx) => {
               const wIdx = pairIdx * 2;
               const bIdx = pairIdx * 2 + 1;
               return (
                 <span key={pairIdx} className="inline-block mr-3 mb-1">
-                  <span className="text-[#6C788B] mr-1">{pairIdx + 1}.</span>
+                  <span className="text-[#697588] mr-1">{pairIdx + 1}.</span>
                   <button
                     type="button"
                     onClick={() => setStep(wIdx + 1)}
-                    className={`px-1 rounded transition-colors cursor-pointer ${
+                    className={`px-1.5 py-0.5 rounded transition-colors cursor-pointer ${
                       step === wIdx + 1
-                        ? 'bg-emerald-500/20 text-emerald-300 font-semibold'
-                        : 'text-[#F1F4F8] hover:bg-[#212A38]'
+                        ? 'bg-[#D4A853]/20 text-[#E5C178] font-semibold'
+                        : 'text-[#F3F5F8] hover:bg-[#171C26]'
                     }`}
                   >
                     {moves[wIdx]}
@@ -389,10 +397,10 @@ export const ChessboardViewer: React.FC<ChessboardViewerProps> = ({
                     <button
                       type="button"
                       onClick={() => setStep(bIdx + 1)}
-                      className={`ml-1 px-1 rounded transition-colors cursor-pointer ${
+                      className={`ml-1 px-1.5 py-0.5 rounded transition-colors cursor-pointer ${
                         step === bIdx + 1
-                          ? 'bg-emerald-500/20 text-emerald-300 font-semibold'
-                          : 'text-[#F1F4F8] hover:bg-[#212A38]'
+                          ? 'bg-[#D4A853]/20 text-[#E5C178] font-semibold'
+                          : 'text-[#F3F5F8] hover:bg-[#171C26]'
                       }`}
                     >
                       {moves[bIdx]}

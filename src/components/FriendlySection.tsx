@@ -15,6 +15,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import chessFriendlyClubImg from '../assets/images/chess_friendly_club_1796043493170.jpg';
 import {
   FriendlyLedgerDatabase,
   LedgerSyncStatus,
@@ -97,6 +98,7 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
     null
   );
   const [inspectedGame, setInspectedGame] = useState<FideGame | null>(null);
+  const [clubImgFailed, setClubImgFailed] = useState(false);
 
   const tournaments = friendlyDb.tournaments || [];
   const games = friendlyDb.games || [];
@@ -260,65 +262,87 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* En-tête de l'Espace Parties Amicales */}
-      <div className="bg-[#131820] border border-[#232C3A] rounded-2xl p-5 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="text-[11px] font-mono uppercase tracking-wider text-[#D4A853]">
-              Base isolée · Firebase Firestore ({friendlyStatus.targetLabel}) · Sans impact Elo
+      {/* En-tête Atelier Amical avec photographie de club & navigation lisible */}
+      <div className="bg-[#11151C] border border-[#202734] rounded-2xl overflow-hidden">
+        <div className="relative p-6 sm:p-7 overflow-hidden">
+          {!clubImgFailed ? (
+            <img
+              src={chessFriendlyClubImg}
+              alt="Jeu d'échecs en bois et pendule mécanique en bois et laiton"
+              referrerPolicy="no-referrer"
+              onError={() => setClubImgFailed(true)}
+              className="absolute inset-0 w-full h-full object-cover object-right opacity-55"
+            />
+          ) : (
+            <div className="absolute inset-0 chess-grid-subtle" />
+          )}
+          <div
+            className="absolute inset-0 bg-gradient-to-r from-[#11151C] via-[#11151C]/92 to-[#11151C]/50"
+            aria-hidden="true"
+          />
+
+          <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div className="space-y-1.5 max-w-2xl">
+              <div className="text-xs font-mono text-[#D4A853] flex flex-wrap items-center gap-2">
+                <span>Espace isolé</span>
+                <span className="text-[#3A4558]">·</span>
+                <span>{friendlyStatus.targetLabel}</span>
+                <span className="text-[#3A4558]">·</span>
+                <span>Sans impact Elo</span>
+              </div>
+              <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#F3F5F8]">
+                Parties Amicales &amp; Entraînement
+              </h1>
+              <p className="text-xs sm:text-sm text-[#9BA7B8]">
+                Enregistrez vos parties libres ou soirées de club indépendamment de votre classement officiel.
+              </p>
             </div>
-            <h1 className="font-display text-2xl font-bold tracking-tight text-[#F1F4F8]">
-              Parties Amicales & Entraînement
-            </h1>
-            <p className="text-xs text-[#9BA7B8]">
-              Enregistrez vos parties libres ou sessions amicales indépendamment de votre classement officiel.
-            </p>
-          </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <IconButton
-              label={
-                isQuickLoggerOpen
-                  ? 'Masquer la saisie express'
-                  : 'Saisie express en 1 clic'
-              }
-              variant={isQuickLoggerOpen ? 'gold' : 'surface'}
-              size="md"
-              tooltipPos="bottom"
-              onClick={() => setIsQuickLoggerOpen((prev) => !prev)}
-            >
-              <Zap className="w-4 h-4" />
-            </IconButton>
+            <div className="flex items-center gap-2 shrink-0">
+              <IconButton
+                label={
+                  isQuickLoggerOpen
+                    ? 'Masquer la saisie express'
+                    : 'Saisie express en 1 clic'
+                }
+                variant={isQuickLoggerOpen ? 'gold' : 'surface'}
+                size="md"
+                tooltipPos="bottom"
+                onClick={() => setIsQuickLoggerOpen((prev) => !prev)}
+              >
+                <Zap className="w-4 h-4" />
+              </IconButton>
 
-            <IconButton
-              label="Voir les parties libres (hors tournoi)"
-              variant="primary"
-              size="md"
-              tooltipPos="bottom"
-              onClick={() => {
-                setSelectedTournamentFilter(FREE_GAME_TOURNAMENT_ID);
-                setSubTab('games');
-              }}
-            >
-              <Plus className="w-4 h-4" />
-            </IconButton>
+              <IconButton
+                label="Voir les parties libres (hors tournoi)"
+                variant="primary"
+                size="md"
+                tooltipPos="bottom"
+                onClick={() => {
+                  setSelectedTournamentFilter(FREE_GAME_TOURNAMENT_ID);
+                  setSubTab('games');
+                }}
+              >
+                <Plus className="w-4 h-4" />
+              </IconButton>
 
-            <IconButton
-              label={
-                isSyncingFriendly
-                  ? 'Synchronisation Firestore en cours...'
-                  : 'Actualiser Firestore Amical'
-              }
-              variant="surface"
-              size="md"
-              tooltipPos="bottom"
-              disabled={isSyncingFriendly}
-              onClick={onRefreshFriendlyBin}
-            >
-              <RefreshCw
-                className={`w-4 h-4 ${isSyncingFriendly ? 'animate-spin' : ''}`}
-              />
-            </IconButton>
+              <IconButton
+                label={
+                  isSyncingFriendly
+                    ? 'Synchronisation Firestore en cours...'
+                    : 'Actualiser Firestore Amical'
+                }
+                variant="surface"
+                size="md"
+                tooltipPos="bottom"
+                disabled={isSyncingFriendly}
+                onClick={onRefreshFriendlyBin}
+              >
+                <RefreshCw
+                  className={`w-4 h-4 ${isSyncingFriendly ? 'animate-spin' : ''}`}
+                />
+              </IconButton>
+            </div>
           </div>
         </div>
 
@@ -326,12 +350,12 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
         {isQuickLoggerOpen && (
           <form
             onSubmit={handleQuickSaveFriendlyGame}
-            className="p-4 bg-[#19202B] border border-[#D4A853]/35 rounded-xl space-y-3"
+            className="mx-5 mb-5 p-4 bg-[#171C26] border border-[#D4A853]/35 rounded-xl space-y-3"
           >
-            <div className="flex items-center justify-between border-b border-[#232C3A] pb-2.5">
+            <div className="flex items-center justify-between border-b border-[#202734] pb-2.5">
               <div className="flex items-center gap-2">
                 <Zap className="w-4 h-4 text-[#D4A853]" />
-                <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[#F1F4F8]">
+                <h3 className="text-xs font-semibold text-[#F3F5F8]">
                   Saisie Express · Sans impact Elo
                 </h3>
               </div>
@@ -363,7 +387,7 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
                       type="checkbox"
                       checked={quickOpponentUncertain}
                       onChange={(e) => setQuickOpponentUncertain(e.target.checked)}
-                      className="rounded border-[#2B3647] bg-[#131820]"
+                      className="rounded border-[#242C3B] bg-[#090B0E]"
                     />
                     Incertain ?
                   </label>
@@ -380,7 +404,7 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
                           }
                         }
                       }}
-                      className="w-full px-2.5 py-1.5 bg-[#131820] border border-[#2B3647] rounded-lg font-semibold text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
+                      className="w-full px-2.5 py-1.5 bg-[#090B0E] border border-[#242C3B] rounded-lg font-semibold text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
                     >
                       <option value="">-- Joueur déjà affronté --</option>
                       {opponents
@@ -399,7 +423,7 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
                     value={quickOpponentName}
                     onChange={(e) => setQuickOpponentName(e.target.value)}
                     placeholder="Ex: DUPONT, Jean"
-                    className="w-full px-2.5 py-1.5 bg-[#131820] border border-[#2B3647] rounded-lg font-semibold text-[#F1F4F8] placeholder:text-[#6C788B] focus:outline-none focus:border-emerald-500"
+                    className="w-full px-2.5 py-1.5 bg-[#090B0E] border border-[#242C3B] rounded-lg font-semibold text-[#F3F5F8] placeholder:text-[#697588] focus:outline-none focus:border-[#D4A853]"
                   />
                 </div>
               </div>
@@ -416,7 +440,7 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
                     className={`py-2 px-1 rounded-lg font-mono font-bold text-xs border text-center transition-all cursor-pointer ${
                       quickScore === 1
                         ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50'
-                        : 'bg-[#131820] text-[#9BA7B8] border-[#2B3647] hover:text-emerald-300'
+                        : 'bg-[#090B0E] text-[#9BA7B8] border-[#242C3B] hover:text-emerald-300'
                     }`}
                   >
                     1
@@ -427,7 +451,7 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
                     className={`py-2 px-1 rounded-lg font-mono font-bold text-xs border text-center transition-all cursor-pointer ${
                       quickScore === 0.5
                         ? 'bg-[#D4A853]/20 text-[#D4A853] border-[#D4A853]/50'
-                        : 'bg-[#131820] text-[#9BA7B8] border-[#2B3647] hover:text-[#D4A853]'
+                        : 'bg-[#090B0E] text-[#9BA7B8] border-[#242C3B] hover:text-[#D4A853]'
                     }`}
                   >
                     ½
@@ -438,7 +462,7 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
                     className={`py-2 px-1 rounded-lg font-mono font-bold text-xs border text-center transition-all cursor-pointer ${
                       quickScore === 0
                         ? 'bg-rose-500/20 text-rose-300 border-rose-500/50'
-                        : 'bg-[#131820] text-[#9BA7B8] border-[#2B3647] hover:text-rose-300'
+                        : 'bg-[#090B0E] text-[#9BA7B8] border-[#242C3B] hover:text-rose-300'
                     }`}
                   >
                     0
@@ -454,7 +478,7 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
                 <select
                   value={quickColor}
                   onChange={(e) => setQuickColor(e.target.value as PlayerColor)}
-                  className="w-full px-2.5 py-2 bg-[#131820] border border-[#2B3647] rounded-lg font-semibold text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
+                  className="w-full px-2.5 py-2 bg-[#090B0E] border border-[#242C3B] rounded-lg font-semibold text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
                 >
                   <option value="White">Blancs</option>
                   <option value="Black">Noirs</option>
@@ -469,7 +493,7 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
                 <select
                   value={quickCadence}
                   onChange={(e) => setQuickCadence(e.target.value as TimeControlCategory)}
-                  className="w-full px-2.5 py-2 bg-[#131820] border border-[#2B3647] rounded-lg font-semibold text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
+                  className="w-full px-2.5 py-2 bg-[#090B0E] border border-[#242C3B] rounded-lg font-semibold text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
                 >
                   <option value="Blitz">Blitz (3m, 5m...)</option>
                   <option value="Rapid">Rapide (10m, 15m...)</option>
@@ -485,7 +509,7 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
                 <select
                   value={quickTournamentId}
                   onChange={(e) => setQuickTournamentId(e.target.value)}
-                  className="w-full px-2.5 py-2 bg-[#131820] border border-[#2B3647] rounded-lg font-semibold text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
+                  className="w-full px-2.5 py-2 bg-[#090B0E] border border-[#242C3B] rounded-lg font-semibold text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
                 >
                   <option value={FREE_GAME_TOURNAMENT_ID}>
                     Partie Libre (Hors tournoi / Soirée club)
@@ -507,7 +531,7 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
                   type="date"
                   value={quickDate}
                   onChange={(e) => setQuickDate(e.target.value)}
-                  className="w-full px-2.5 py-2 bg-[#131820] border border-[#2B3647] rounded-lg font-mono text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
+                  className="w-full px-2.5 py-2 bg-[#090B0E] border border-[#242C3B] rounded-lg font-mono text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
                 />
               </div>
 
@@ -518,7 +542,7 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
                   value={quickChessComUrl}
                   onChange={(e) => setQuickChessComUrl(e.target.value)}
                   placeholder="Lien Chess.com (optionnel)"
-                  className="flex-1 px-2.5 py-2 bg-[#131820] border border-[#2B3647] rounded-lg font-mono text-[#F1F4F8] placeholder:text-[#6C788B] focus:outline-none focus:border-emerald-500"
+                  className="flex-1 px-2.5 py-2 bg-[#090B0E] border border-[#242C3B] rounded-lg font-mono text-[#F3F5F8] placeholder:text-[#697588] focus:outline-none focus:border-[#D4A853]"
                 />
                 <IconButton
                   type="submit"
@@ -538,45 +562,55 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
           </form>
         )}
 
-        {/* Barre de sous-navigation responsive */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#232C3A]">
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-            {subNavItems.map((item) => {
-              const Icon = item.icon;
-              const active = subTab === item.id;
-              return (
-                <IconButton
-                  key={item.id}
-                  label={item.label}
-                  variant={active ? 'active' : 'surface'}
-                  size="md"
-                  tooltipPos="bottom"
-                  badge={item.count !== undefined && item.count > 0 ? item.count : undefined}
-                  onClick={() => {
-                    if (item.id === 'players') setSelectedOpponentId(null);
-                    setSubTab(item.id);
-                  }}
-                >
-                  <Icon className="w-4 h-4" />
-                </IconButton>
-              );
-            })}
-          </div>
-          <span className="text-xs font-mono text-[#9BA7B8] truncate">
-            {subNavItems.find((i) => i.id === subTab)?.label}
-          </span>
+        {/* Barre de sous-navigation lisible */}
+        <div className="px-5 py-3 border-t border-[#202734] bg-[#0D1016]/75 flex items-center gap-2 overflow-x-auto no-scrollbar">
+          {subNavItems.map((item) => {
+            const Icon = item.icon;
+            const active = subTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  if (item.id === 'players') setSelectedOpponentId(null);
+                  setSubTab(item.id);
+                }}
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium border whitespace-nowrap transition-all cursor-pointer ${
+                  active
+                    ? 'bg-[#D4A853]/12 border-[#D4A853]/40 text-[#F3F5F8]'
+                    : 'bg-[#171C26]/70 border-[#202734] text-[#8F9CB0] hover:text-[#F3F5F8] hover:border-[#2E384A]'
+                }`}
+              >
+                <Icon
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    active ? 'text-[#D4A853]' : 'text-[#697588]'
+                  }`}
+                />
+                <span>{item.label}</span>
+                {item.count !== undefined && (
+                  <span
+                    className={`font-mono text-[11px] tabular-nums ${
+                      active ? 'text-[#D4A853] font-bold' : 'text-[#697588]'
+                    }`}
+                  >
+                    {item.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* Bannière d'initialisation si le Bin Amical est vide */}
       {games.length === 0 && tournaments.length === 0 && opponents.length === 0 && (
-        <div className="bg-[#131820] border border-[#2B3647] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="bg-[#11151C] border border-[#242C3B] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1 max-w-2xl">
-            <h2 className="text-sm font-bold text-[#F1F4F8] flex items-center gap-2">
+            <h2 className="font-display text-base font-semibold text-[#F3F5F8] flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
               Espace Firestore Amical ({friendlyStatus.targetLabel}) prêt
             </h2>
-            <p className="text-xs text-[#9BA7B8]">
+            <p className="text-xs text-[#8F9CB0]">
               Initialisez une base vide ou chargez un jeu d’exemple pour démarrer immédiatement.
             </p>
           </div>
@@ -606,87 +640,87 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
       {/* SOUS-ONGLET 1 : VUE D'ENSEMBLE AMICALE */}
       {subTab === 'overview' && (
         <div className="space-y-6">
-          {/* Chiffres Clés Amicaux */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5 font-mono tabular-nums">
-            <div className="p-4 bg-[#19202B] border border-[#232C3A] rounded-2xl">
-              <div className="text-[11px] font-sans font-semibold uppercase tracking-wider text-[#6C788B]">
-                Total Parties
+          {/* Chiffres Clés Amicaux en ruban architectural sans cartes imbriquées */}
+          <div className="bg-[#11151C] border border-[#202734] rounded-2xl overflow-hidden grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-y sm:divide-y-0 lg:divide-x divide-[#202734] font-mono tabular-nums">
+            <div className="p-4 sm:p-5">
+              <div className="font-sans text-xs font-medium text-[#8F9CB0]">
+                Total parties
               </div>
-              <div className="text-2xl font-bold text-[#F1F4F8] mt-1">
+              <div className="text-2xl font-bold text-[#F3F5F8] mt-1">
                 {stats.total}
               </div>
-              <div className="text-[11px] font-sans text-[#9BA7B8] mt-1">
+              <div className="text-[11px] font-sans text-[#697588] mt-1">
                 Dont {stats.freeGamesCount} libre(s)
               </div>
             </div>
 
-            <div className="p-4 bg-[#19202B] border border-[#232C3A] rounded-2xl">
-              <div className="text-[11px] font-sans font-semibold uppercase tracking-wider text-[#6C788B]">
+            <div className="p-4 sm:p-5 border-l border-[#202734] sm:border-l-0">
+              <div className="font-sans text-xs font-medium text-[#8F9CB0]">
                 Victoires
               </div>
               <div className="text-2xl font-bold text-emerald-400 mt-1">
                 {stats.winPct}%
               </div>
-              <div className="text-[11px] text-[#9BA7B8] mt-1">
+              <div className="text-[11px] text-[#8F9CB0] mt-1">
                 +{stats.wins}V · ={stats.draws}N · -{stats.losses}D
               </div>
             </div>
 
-            <div className="p-4 bg-[#19202B] border border-[#232C3A] rounded-2xl">
-              <div className="text-[11px] font-sans font-semibold uppercase tracking-wider text-[#6C788B]">
+            <div className="p-4 sm:p-5">
+              <div className="font-sans text-xs font-medium text-[#8F9CB0]">
                 Joueurs
               </div>
-              <div className="text-2xl font-bold text-[#F1F4F8] mt-1">
+              <div className="text-2xl font-bold text-[#F3F5F8] mt-1">
                 {opponents.length}
               </div>
-              <div className="text-[11px] font-sans text-[#9BA7B8] mt-1">
+              <div className="text-[11px] font-sans text-[#697588] mt-1">
                 Répertoire isolé
               </div>
             </div>
 
-            <div className="p-4 bg-[#19202B] border border-[#232C3A] rounded-2xl">
-              <div className="text-[11px] font-sans font-semibold uppercase tracking-wider text-[#6C788B]">
+            <div className="p-4 sm:p-5 border-l border-[#202734] sm:border-l-0">
+              <div className="font-sans text-xs font-medium text-[#8F9CB0]">
                 Classique
               </div>
               <div className="text-2xl font-bold text-emerald-400 mt-1">
                 {stats.stdGames}
               </div>
-              <div className="text-[11px] font-sans text-[#9BA7B8] mt-1">
+              <div className="text-[11px] font-sans text-[#697588] mt-1">
                 Sans impact Elo
               </div>
             </div>
 
-            <div className="p-4 bg-[#19202B] border border-[#232C3A] rounded-2xl">
-              <div className="text-[11px] font-sans font-semibold uppercase tracking-wider text-[#6C788B]">
+            <div className="p-4 sm:p-5">
+              <div className="font-sans text-xs font-medium text-[#8F9CB0]">
                 Rapide
               </div>
               <div className="text-2xl font-bold text-[#D4A853] mt-1">
                 {stats.rapidGames}
               </div>
-              <div className="text-[11px] font-sans text-[#9BA7B8] mt-1">
+              <div className="text-[11px] font-sans text-[#697588] mt-1">
                 Sans impact Elo
               </div>
             </div>
 
-            <div className="p-4 bg-[#19202B] border border-[#232C3A] rounded-2xl">
-              <div className="text-[11px] font-sans font-semibold uppercase tracking-wider text-[#6C788B]">
+            <div className="p-4 sm:p-5 border-l border-[#202734] sm:border-l-0">
+              <div className="font-sans text-xs font-medium text-[#8F9CB0]">
                 Blitz
               </div>
               <div className="text-2xl font-bold text-sky-400 mt-1">
                 {stats.blitzGames}
               </div>
-              <div className="text-[11px] font-sans text-[#9BA7B8] mt-1">
+              <div className="text-[11px] font-sans text-[#697588] mt-1">
                 Sans impact Elo
               </div>
             </div>
           </div>
 
-          {/* Répartition détaillée par Cadence : Classique, Rapide, Blitz */}
+          {/* Répartition détaillée par Cadence */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-[#131820] border border-[#232C3A] rounded-2xl p-4 space-y-2.5">
+            <div className="bg-[#11151C] border border-[#202734] rounded-2xl p-5 space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#F1F4F8]">Classique (Standard)</span>
-                <span className="text-[11px] font-mono text-[#6C788B]">
+                <span className="text-xs font-semibold text-[#F3F5F8]">Classique (Standard)</span>
+                <span className="text-[11px] font-mono text-[#697588]">
                   {cadenceBreakdown.standard.total} partie(s)
                 </span>
               </div>
@@ -694,11 +728,11 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
                 <span className="text-xl font-bold font-mono tabular-nums text-emerald-400">
                   {cadenceBreakdown.standard.winRate}% victoires
                 </span>
-                <span className="text-[11px] font-mono text-[#9BA7B8]">
+                <span className="text-[11px] font-mono text-[#8F9CB0]">
                   +{cadenceBreakdown.standard.wins} · ={cadenceBreakdown.standard.draws} · -{cadenceBreakdown.standard.losses}
                 </span>
               </div>
-              <div className="w-full bg-[#19202B] rounded-full h-1.5 overflow-hidden flex">
+              <div className="w-full bg-[#171C26] rounded-full h-1.5 overflow-hidden flex">
                 <div
                   className="bg-emerald-500 h-full"
                   style={{ width: `${cadenceBreakdown.standard.winRate}%` }}
@@ -706,10 +740,10 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
               </div>
             </div>
 
-            <div className="bg-[#131820] border border-[#232C3A] rounded-2xl p-4 space-y-2.5">
+            <div className="bg-[#11151C] border border-[#202734] rounded-2xl p-5 space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#F1F4F8]">Rapide</span>
-                <span className="text-[11px] font-mono text-[#6C788B]">
+                <span className="text-xs font-semibold text-[#F3F5F8]">Rapide</span>
+                <span className="text-[11px] font-mono text-[#697588]">
                   {cadenceBreakdown.rapid.total} partie(s)
                 </span>
               </div>
@@ -717,11 +751,11 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
                 <span className="text-xl font-bold font-mono tabular-nums text-[#D4A853]">
                   {cadenceBreakdown.rapid.winRate}% victoires
                 </span>
-                <span className="text-[11px] font-mono text-[#9BA7B8]">
+                <span className="text-[11px] font-mono text-[#8F9CB0]">
                   +{cadenceBreakdown.rapid.wins} · ={cadenceBreakdown.rapid.draws} · -{cadenceBreakdown.rapid.losses}
                 </span>
               </div>
-              <div className="w-full bg-[#19202B] rounded-full h-1.5 overflow-hidden flex">
+              <div className="w-full bg-[#171C26] rounded-full h-1.5 overflow-hidden flex">
                 <div
                   className="bg-[#D4A853] h-full"
                   style={{ width: `${cadenceBreakdown.rapid.winRate}%` }}
@@ -729,10 +763,10 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
               </div>
             </div>
 
-            <div className="bg-[#131820] border border-[#232C3A] rounded-2xl p-4 space-y-2.5">
+            <div className="bg-[#11151C] border border-[#202734] rounded-2xl p-5 space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#F1F4F8]">Blitz</span>
-                <span className="text-[11px] font-mono text-[#6C788B]">
+                <span className="text-xs font-semibold text-[#F3F5F8]">Blitz</span>
+                <span className="text-[11px] font-mono text-[#697588]">
                   {cadenceBreakdown.blitz.total} partie(s)
                 </span>
               </div>
@@ -740,11 +774,11 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
                 <span className="text-xl font-bold font-mono tabular-nums text-sky-400">
                   {cadenceBreakdown.blitz.winRate}% victoires
                 </span>
-                <span className="text-[11px] font-mono text-[#9BA7B8]">
+                <span className="text-[11px] font-mono text-[#8F9CB0]">
                   +{cadenceBreakdown.blitz.wins} · ={cadenceBreakdown.blitz.draws} · -{cadenceBreakdown.blitz.losses}
                 </span>
               </div>
-              <div className="w-full bg-[#19202B] rounded-full h-1.5 overflow-hidden flex">
+              <div className="w-full bg-[#171C26] rounded-full h-1.5 overflow-hidden flex">
                 <div
                   className="bg-sky-400 h-full"
                   style={{ width: `${cadenceBreakdown.blitz.winRate}%` }}
@@ -756,11 +790,11 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
           {/* Grille : Dernières Parties Amicales & Joueurs Affrontés */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Dernières Parties Amicales */}
-            <div className="lg:col-span-7 bg-[#131820] border border-[#232C3A] rounded-2xl overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-[#232C3A] bg-[#0F131A] flex items-center justify-between">
-                <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[#F1F4F8] flex items-center gap-2">
+            <div className="lg:col-span-7 bg-[#11151C] border border-[#202734] rounded-2xl overflow-hidden">
+              <div className="px-5 py-3.5 atelier-header-strip flex items-center justify-between">
+                <h3 className="font-display text-sm font-semibold text-[#F3F5F8] flex items-center gap-2">
                   <Swords className="w-4 h-4 text-emerald-400" />
-                  Dernières Parties Amicales ({games.length})
+                  Dernières parties amicales ({games.length})
                 </h3>
                 <IconButton
                   label="Voir toutes les parties amicales"
@@ -776,11 +810,11 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
               </div>
 
               {games.length === 0 ? (
-                <div className="p-8 text-center text-xs text-[#6C788B]">
+                <div className="p-8 text-center text-xs text-[#697588]">
                   Aucune partie amicale enregistrée.
                 </div>
               ) : (
-                <div className="divide-y divide-[#232C3A] text-xs">
+                <div className="divide-y divide-[#202734] text-xs">
                   {games
                     .slice()
                     .sort((a, b) => b.datePlayed.localeCompare(a.datePlayed))
@@ -803,10 +837,10 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
                             setInspectedGame(g);
                             setSubTab('games');
                           }}
-                          className="p-4 hover:bg-[#19202B] cursor-pointer flex items-center justify-between gap-4 transition-colors"
+                          className="p-4 hover:bg-[#171C26] cursor-pointer flex items-center justify-between gap-4 transition-colors"
                         >
                           <div className="min-w-0">
-                            <div className="font-semibold text-[#F1F4F8] flex items-center gap-2 flex-wrap">
+                            <div className="font-semibold text-[#F3F5F8] flex items-center gap-2 flex-wrap">
                               <FederationFlag
                                 code={g.opponentFederation || 'FRA'}
                                 size="xs"
@@ -819,7 +853,7 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
                                   ?
                                 </span>
                               )}
-                              <span className="font-mono text-[#6C788B] font-normal">
+                              <span className="font-mono text-[#697588] font-normal">
                                 ({g.opponentEloUnknown ? '?' : g.opponentElo})
                               </span>
                             </div>
@@ -846,7 +880,7 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
                                 ? 'Nulle'
                                 : 'Défaite'}
                             </span>
-                            <FileText className="w-3.5 h-3.5 text-[#6C788B]" />
+                            <FileText className="w-3.5 h-3.5 text-[#697588]" />
                           </div>
                         </div>
                       );
@@ -856,11 +890,11 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
             </div>
 
             {/* Joueurs Amicaux */}
-            <div className="lg:col-span-5 bg-[#131820] border border-[#232C3A] rounded-2xl overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-[#232C3A] bg-[#0F131A] flex items-center justify-between">
-                <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[#F1F4F8] flex items-center gap-2">
+            <div className="lg:col-span-5 bg-[#11151C] border border-[#202734] rounded-2xl overflow-hidden">
+              <div className="px-5 py-3.5 atelier-header-strip flex items-center justify-between">
+                <h3 className="font-display text-sm font-semibold text-[#F3F5F8] flex items-center gap-2">
                   <Users className="w-4 h-4 text-[#D4A853]" />
-                  Joueurs Affrontés ({opponents.length})
+                  Joueurs affrontés ({opponents.length})
                 </h3>
                 <IconButton
                   label="Voir le répertoire complet"
@@ -876,11 +910,11 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
               </div>
 
               {opponents.length === 0 ? (
-                <div className="p-8 text-center text-xs text-[#6C788B]">
+                <div className="p-8 text-center text-xs text-[#697588]">
                   Aucun joueur amical enregistré.
                 </div>
               ) : (
-                <div className="divide-y divide-[#232C3A] text-xs">
+                <div className="divide-y divide-[#202734] text-xs">
                   {opponents.slice(0, 6).map((opp) => {
                     const oppGames = games.filter(
                       (g) =>
@@ -908,10 +942,10 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
                           setSelectedOpponentId(opp.id);
                           setSubTab('players');
                         }}
-                        className="p-4 hover:bg-[#19202B] cursor-pointer flex items-center justify-between gap-4 transition-colors"
+                        className="p-4 hover:bg-[#171C26] cursor-pointer flex items-center justify-between gap-4 transition-colors"
                       >
                         <div className="min-w-0">
-                          <div className="font-semibold text-[#F1F4F8] flex items-center gap-2">
+                          <div className="font-semibold text-[#F3F5F8] flex items-center gap-2">
                             <FederationFlag
                               code={opp.federation || 'FRA'}
                               size="xs"
@@ -944,7 +978,7 @@ export const FriendlySection: React.FC<FriendlySectionProps> = ({
                           <div className="font-bold text-emerald-400">
                             {winRate}%
                           </div>
-                          <div className="text-[11px] text-[#6C788B]">
+                          <div className="text-[11px] text-[#697588]">
                             +{wins}V·={draws}N·-{losses}D
                           </div>
                         </div>

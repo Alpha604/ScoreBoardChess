@@ -136,11 +136,11 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-xs p-0 sm:p-4 overflow-y-auto">
-      <div className="bg-[#131820] border border-[#232C3A] rounded-t-3xl sm:rounded-2xl max-w-xl w-full p-4 sm:p-6 space-y-5 max-h-[92dvh] overflow-y-auto pb-safe">
-        <div className="flex items-center justify-between border-b border-[#232C3A] pb-3">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto">
+      <div className="liquid-glass-sheet bg-[#11151C]/95 border border-[#242C3B] rounded-t-3xl sm:rounded-2xl max-w-xl w-full p-4 sm:p-6 space-y-5 max-h-[92dvh] overflow-y-auto pb-safe">
+        <div className="flex items-center justify-between border-b border-[#202734] pb-3">
           <div>
-            <h2 className="text-lg font-bold text-[#F1F4F8] font-display">
+            <h2 className="text-lg font-bold text-[#F3F5F8] font-display">
               Profil Joueur (FIDE & FFE)
             </h2>
             <p className="text-xs text-[#9BA7B8]">
@@ -154,7 +154,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
 
         {confirmDiscard && (
           <div className="p-3.5 rounded-xl bg-[#D4A853]/12 border border-[#D4A853]/40 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2 text-[#F1F4F8] font-semibold">
+            <div className="flex items-center gap-2 text-[#F3F5F8] font-semibold">
               <AlertTriangle className="w-4 h-4 text-[#D4A853] shrink-0" />
               <span>Modifications non enregistrées. Quitter sans sauvegarder ?</span>
             </div>
@@ -162,7 +162,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmDiscard(false)}
-                className="px-2.5 py-1 rounded-lg bg-[#19202B] border border-[#2B3647] text-[#CBD5E1] font-semibold cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-[#171C26] border border-[#242C3B] text-[#CBD5E1] font-semibold cursor-pointer"
               >
                 Continuer
               </button>
@@ -189,7 +189,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 required
-                className="w-full px-3 py-2 bg-[#19202B] border border-[#2B3647] rounded-xl text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
+                className="w-full px-3 py-2 bg-[#090B0E] border border-[#242C3B] rounded-xl text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
               />
             </div>
             <div>
@@ -202,7 +202,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 value={fideId}
                 onChange={(e) => setFideId(e.target.value.replace(/[^0-9]/g, ''))}
                 placeholder="Ex: 65104823"
-                className="w-full px-3 py-2 font-mono bg-[#19202B] border border-[#2B3647] rounded-xl text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
+                className="w-full px-3 py-2 font-mono bg-[#090B0E] border border-[#242C3B] rounded-xl text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
               />
             </div>
             <div>
@@ -215,7 +215,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 value={ffeId}
                 onChange={(e) => setFfeId(e.target.value.toUpperCase())}
                 placeholder="Ex: K59412"
-                className="w-full px-3 py-2 font-mono uppercase bg-[#19202B] border border-[#2B3647] rounded-xl text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
+                className="w-full px-3 py-2 font-mono uppercase bg-[#090B0E] border border-[#242C3B] rounded-xl text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
               />
             </div>
           </div>
@@ -235,7 +235,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 onChange={(e) => setFederation(e.target.value.toUpperCase())}
                 required
                 placeholder="FRA ou FIDE"
-                className="w-full px-3 py-2 font-mono uppercase bg-[#19202B] border border-[#2B3647] rounded-xl text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
+                className="w-full px-3 py-2 font-mono uppercase bg-[#090B0E] border border-[#242C3B] rounded-xl text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
               />
               <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-[#9BA7B8] px-1">
                 <FederationFlag code={federation} size="xs" />
@@ -253,7 +253,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               <select
                 value={fideTitle}
                 onChange={(e) => setFideTitle(e.target.value as FideTitle)}
-                className="w-full px-3 py-2 font-mono bg-[#19202B] border border-[#2B3647] rounded-xl text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
+                className="w-full px-3 py-2 font-mono bg-[#090B0E] border border-[#242C3B] rounded-xl text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
               >
                 {FIDE_TITLES.map((t) => (
                   <option key={t} value={t}>
@@ -269,7 +269,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               <select
                 value={kFactor}
                 onChange={(e) => setKFactor(Number(e.target.value) as 10 | 20 | 40)}
-                className="w-full px-3 py-2 font-mono bg-[#19202B] border border-[#2B3647] rounded-xl text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
+                className="w-full px-3 py-2 font-mono bg-[#090B0E] border border-[#242C3B] rounded-xl text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
               >
                 <option value={40}>K = 40 (Jeunes / &lt; 30 parties)</option>
                 <option value={20}>K = 20 (Standard &lt; 2400)</option>
@@ -286,11 +286,11 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               value={club}
               onChange={(e) => setClub(e.target.value)}
               placeholder="Ex: Lille Université Club Échecs"
-              className="w-full px-3 py-2 bg-[#19202B] border border-[#2B3647] rounded-xl text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
+              className="w-full px-3 py-2 bg-[#090B0E] border border-[#242C3B] rounded-xl text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
             />
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[#232C3A]">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[#202734]">
             <div>
               <label className="block font-semibold text-[#CBD5E1] mb-1">Classique</label>
               <input
@@ -302,7 +302,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   setStandardElo(Number(e.target.value));
                   setConfirmLargeEloJump(false);
                 }}
-                className="w-full px-3 py-2 font-mono font-bold bg-[#19202B] border border-[#2B3647] rounded-xl text-[#F1F4F8]"
+                className="w-full px-3 py-2 font-mono font-bold bg-[#090B0E] border border-[#242C3B] rounded-xl text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
               />
             </div>
             <div>
@@ -316,7 +316,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   setRapidElo(Number(e.target.value));
                   setConfirmLargeEloJump(false);
                 }}
-                className="w-full px-3 py-2 font-mono font-bold bg-[#19202B] border border-[#2B3647] rounded-xl text-[#F1F4F8]"
+                className="w-full px-3 py-2 font-mono font-bold bg-[#090B0E] border border-[#242C3B] rounded-xl text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
               />
             </div>
             <div>
@@ -330,7 +330,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   setBlitzElo(Number(e.target.value));
                   setConfirmLargeEloJump(false);
                 }}
-                className="w-full px-3 py-2 font-mono font-bold bg-[#19202B] border border-[#2B3647] rounded-xl text-[#F1F4F8]"
+                className="w-full px-3 py-2 font-mono font-bold bg-[#090B0E] border border-[#242C3B] rounded-xl text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
               />
             </div>
             <div>
@@ -341,18 +341,18 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 max={3500}
                 value={targetElo}
                 onChange={(e) => setTargetElo(Number(e.target.value))}
-                className="w-full px-3 py-2 font-mono font-bold bg-[#19202B] border border-[#D4A853]/40 rounded-xl text-[#D4A853]"
+                className="w-full px-3 py-2 font-mono font-bold bg-[#090B0E] border border-[#D4A853]/40 rounded-xl text-[#D4A853] focus:outline-none focus:border-[#D4A853]"
               />
             </div>
           </div>
 
           {hasLargeEloJump && (
-            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#D4A853]/10 border border-[#D4A853]/35 text-xs text-[#F1F4F8] cursor-pointer">
+            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#D4A853]/10 border border-[#D4A853]/35 text-xs text-[#F3F5F8] cursor-pointer">
               <input
                 type="checkbox"
                 checked={confirmLargeEloJump}
                 onChange={(e) => setConfirmLargeEloJump(e.target.checked)}
-                className="mt-0.5 rounded border-[#323E52] bg-[#19202B] text-emerald-500"
+                className="mt-0.5 rounded border-[#242C3B] bg-[#090B0E] text-[#D4A853]"
               />
               <span>
                 <strong className="text-[#D4A853]">
@@ -372,11 +372,11 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 max={2025}
                 value={birthYear}
                 onChange={(e) => setBirthYear(Number(e.target.value))}
-                className="w-32 px-3 py-2 font-mono bg-[#19202B] border border-[#2B3647] rounded-xl text-[#F1F4F8]"
+                className="w-32 px-3 py-2 font-mono bg-[#090B0E] border border-[#242C3B] rounded-xl text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
               />
             </div>
 
-            <div className="px-3 py-2 rounded-xl bg-[#19202B] border border-[#232C3A] text-[11px]">
+            <div className="px-3 py-2 rounded-xl bg-[#171C26] border border-[#202734] text-[11px]">
               <span className="text-[#9BA7B8]">A2F Microsoft Authenticator : </span>
               {profile?.twoFactorAuth?.enabled && profile?.twoFactorAuth?.secret ? (
                 <span className="font-mono font-bold text-emerald-400">Active</span>
@@ -388,7 +388,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-[#232C3A]">
+          <div className="flex justify-end gap-2 pt-3 border-t border-[#202734]">
             <IconButton label="Annuler" variant="surface" onClick={handleRequestClose}>
               <X className="w-4 h-4" />
             </IconButton>

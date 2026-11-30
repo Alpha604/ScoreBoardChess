@@ -2,14 +2,12 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { User, signInWithPopup, signOut } from 'firebase/auth';
 import {
   ArrowLeft,
-  CheckCircle2,
   Clock,
-  Crown,
-  Flame,
   Lock,
   LogIn,
   ShieldCheck,
 } from 'lucide-react';
+import chessLoginHeroImg from '../assets/images/chess_login_hero_1796043490731.jpg';
 import { auth, googleProvider } from '../firebase';
 import {
   fetchPlayerProfileFromFirestore,
@@ -23,6 +21,7 @@ import {
 import { PlayerProfile, TwoFactorAuthConfig } from '../types/fide';
 import { sanitizePlayerProfilePayload } from '../utils/fideValidation';
 import { getTotpSecondsRemaining, verifyTotpCode } from '../utils/totp';
+import { ChessCrest } from './ChessCrest';
 import {
   MicrosoftAuthenticatorPanel,
   MicrosoftLogo,
@@ -53,6 +52,7 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
   );
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [heroImgFailed, setHeroImgFailed] = useState(false);
 
   useEffect(() => {
     if (step !== 'totp_verify') return;
@@ -93,8 +93,6 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
           return;
         }
 
-        // Premier passage dans Firebase pour ce compte Google :
-        // on reprend éventuellement les infos du cache local (dont l'A2F existante si présente)
         const baseProfile: PlayerProfile = sanitizePlayerProfilePayload(
           user.uid,
           {
@@ -150,7 +148,6 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
     setIsLoading(true);
     try {
       await signInWithPopup(auth, googleProvider);
-      // onAuthStateChanged mettra à jour `firebaseUser` et déclenchera `inspectUserProfileFor2FA`
     } catch (err) {
       const code = (err as { code?: string })?.code || '';
       if (code === 'auth/popup-closed-by-user') {
@@ -205,7 +202,6 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
         return;
       }
 
-      // S'assurer que le profil (avec A2F) existe bien dans Firestore
       await upsertPlayerProfileInFirestore(firebaseUser.uid, resolvedProfile);
       setTwoFactorVerifiedForUid(firebaseUser.uid);
       await onAuthenticated(firebaseUser.uid, resolvedProfile);
@@ -238,203 +234,306 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
 
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-[#0B0E12] flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-[#131820] border border-[#232C3A] rounded-2xl p-8 text-center space-y-4">
-          <div className="w-12 h-12 rounded-xl bg-[#19202B] border border-[#D4A853]/40 text-[#D4A853] flex items-center justify-center mx-auto animate-pulse">
-            <Crown className="w-6 h-6" />
+      <div className="min-h-screen bg-[#090B0E] chess-grid-subtle flex items-center justify-center p-6">
+        <div className="max-w-sm w-full bg-[#11151C] border border-[#202734] rounded-2xl p-8 text-center space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-[#171C26] border border-[#D4A853]/35 text-[#D4A853] flex items-center justify-center mx-auto">
+            <ChessCrest className="w-7 h-7" />
           </div>
-          <div className="text-sm font-semibold text-[#F1F4F8]">
+          <div className="font-display text-base font-semibold text-[#F3F5F8]">
+            Ouverture de l’Atelier FIDE
+          </div>
+          <p className="text-xs text-[#8F9CB0]">
             Initialisation de Firebase Auth & Cloud Firestore...
-          </div>
+          </p>
         </div>
       </div>
     );
   }
 
+  const totpProgressPct = Math.round((totpRemaining / 30) * 100);
+
   return (
-    <div className="min-h-screen bg-[#0B0E12] flex items-center justify-center p-4">
-      <div className="max-w-md w-full bg-[#131820] border border-[#232C3A] rounded-2xl p-6 sm:p-8 space-y-6 shadow-2xl">
-        <div className="space-y-3 text-center">
-          <div className="w-12 h-12 rounded-xl bg-[#19202B] border border-[#D4A853]/40 text-[#D4A853] flex items-center justify-center mx-auto">
-            <Crown className="w-6 h-6" />
+    <div className="min-h-screen bg-[#090B0E] text-[#F3F5F8] grid grid-cols-1 lg:grid-cols-12">
+      {/* PANNEAU ÉDITORIAL GAUCHE (7 colonnes desktop, bandeau élégant mobile) */}
+      <div className="relative lg:col-span-7 min-h-[240px] lg:min-h-screen overflow-hidden bg-[#0D1016] border-b lg:border-b-0 lg:border-r border-[#202734] flex flex-col justify-between p-6 sm:p-10 lg:p-14">
+        {!heroImgFailed ? (
+          <img
+            src={chessLoginHeroImg}
+            alt="Roi et Dame Staunton en ébène sur échiquier d'obsidienne"
+            referrerPolicy="no-referrer"
+            onError={() => setHeroImgFailed(true)}
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-75"
+          />
+        ) : (
+          <div className="absolute inset-0 chess-grid-subtle bg-[radial-gradient(circle_at_70%_35%,rgba(212,168,83,0.14),transparent_60%)]" />
+        )}
+
+        {/* Dégradés de contraste mesurés pour lisibilité parfaite du texte éditorial */}
+        <div
+          className="absolute inset-0 bg-gradient-to-t from-[#090B0E] via-[#090B0E]/65 to-[#090B0E]/35"
+          aria-hidden="true"
+        />
+        <div
+          className="absolute inset-0 bg-gradient-to-r from-[#090B0E]/85 via-[#090B0E]/35 to-transparent"
+          aria-hidden="true"
+        />
+
+        {/* En-tête de marque */}
+        <div className="relative z-10 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#11151C]/90 border border-[#D4A853]/35 text-[#D4A853] flex items-center justify-center backdrop-blur-sm">
+            <ChessCrest className="w-6 h-6" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#F1F4F8] font-display">
-            FIDE Chess Ledger
-          </h1>
-          <p className="text-xs text-[#9BA7B8] leading-relaxed">
-            {step === 'google_auth'
-              ? 'Synchronisation temps réel Firebase Firestore protégée par compte Google + Microsoft Authenticator.'
-              : step === 'totp_verify'
-              ? 'Vérification A2F obligatoire pour déverrouiller vos données Firebase.'
-              : 'Configurez Microsoft Authenticator pour finaliser votre accès Firebase.'}
-          </p>
+          <div>
+            <div className="font-display text-lg font-semibold tracking-tight text-[#F3F5F8]">
+              FIDE Chess Ledger
+            </div>
+            <div className="text-xs text-[#9BA7B8]">
+              Carnet de compétition & suivi Elo
+            </div>
+          </div>
         </div>
 
-        {error && (
-          <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs font-medium text-rose-300 break-words">
-            {error}
-          </div>
-        )}
+        {/* Manifeste typographique */}
+        <div className="relative z-10 max-w-xl space-y-5 mt-8 lg:mt-0">
+          <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-[#F3F5F8] leading-[1.1]">
+            Chaque ronde classée, archivée avec rigueur.
+          </h1>
+          <p className="text-sm sm:text-base text-[#C4CDD9] leading-relaxed max-w-lg">
+            Tournois officiels, répertoire PGN, variations mensuelles FIDE et
+            parties amicales synchronisés en temps réel sous double protection.
+          </p>
 
-        {/* ÉTAPE 1 : CONNEXION GOOGLE FIREBASE */}
-        {step === 'google_auth' && (
-          <div className="space-y-4">
-            <div className="p-3.5 bg-[#19202B] border border-emerald-500/25 rounded-xl flex items-start gap-2.5 text-xs text-[#CBD5E1]">
-              <Flame className="w-4 h-4 text-[#D4A853] shrink-0 mt-0.5" />
-              <div className="space-y-1">
-                <div className="font-semibold text-emerald-300 flex items-center gap-1.5">
-                  <span>Cloud Firestore Temps Réel</span>
-                  <MicrosoftLogo className="w-3.5 h-3.5" />
-                </div>
-                <p className="text-[#9BA7B8] text-[11px] leading-relaxed">
-                  Toutes vos parties classées, tournois, statistiques mensuelles,
-                  adversaires et parties amicales sont synchronisés instantanément
-                  et isolés sur votre compte.
-                </p>
+          <div className="hidden sm:grid grid-cols-3 gap-6 pt-5 border-t border-[#F3F5F8]/12 text-xs">
+            <div>
+              <div className="font-mono text-[#D4A853] font-semibold">
+                M → M+1
+              </div>
+              <div className="text-[#9BA7B8] mt-1">
+                Calcul FIDE mensuel fidèle
               </div>
             </div>
+            <div>
+              <div className="font-mono text-emerald-400 font-semibold">
+                Firestore Live
+              </div>
+              <div className="text-[#9BA7B8] mt-1">
+                Synchronisation multi-appareils
+              </div>
+            </div>
+            <div>
+              <div className="font-mono text-[#F3F5F8] font-semibold">
+                A2F Microsoft
+              </div>
+              <div className="text-[#9BA7B8] mt-1">
+                Verrouillage TOTP obligatoire
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
 
-            <div className="p-3.5 bg-[#19202B] border border-[#263142] rounded-xl flex items-center gap-2.5 text-xs text-[#9BA7B8]">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+      {/* PANNEAU D'AUTHENTIFICATION DROIT (5 colonnes) */}
+      <div className="lg:col-span-5 flex items-center justify-center p-6 sm:p-10 lg:p-14 bg-[#090B0E]">
+        <div className="w-full max-w-md space-y-7">
+          <div className="space-y-2">
+            <div className="text-xs font-medium text-[#D4A853] flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4" />
               <span>
-                Double verrouillage : <strong className="text-[#F1F4F8]">Google</strong> +{' '}
-                <strong className="text-[#F1F4F8]">Microsoft Authenticator (A2F)</strong>
+                {step === 'google_auth'
+                  ? 'Accès sécurisé · Étape 1 / 2'
+                  : step === 'totp_verify'
+                  ? 'Double authentification · Étape 2 / 2'
+                  : 'Activation A2F requise'}
               </span>
             </div>
-
-            <button
-              type="button"
-              disabled={isLoading}
-              onClick={handleGoogleSignIn}
-              className="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60"
-            >
-              <LogIn
-                className={`w-4 h-4 ${isLoading ? 'animate-pulse' : ''}`}
-              />
-              <span>
-                {isLoading
-                  ? 'Connexion Google en cours...'
-                  : 'Se connecter avec Google'}
-              </span>
-            </button>
+            <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#F3F5F8] tracking-tight">
+              {step === 'google_auth'
+                ? 'Ouvrir votre carnet'
+                : step === 'totp_verify'
+                ? 'Code Microsoft Authenticator'
+                : 'Associer votre téléphone'}
+            </h2>
+            <p className="text-sm text-[#9BA7B8] leading-relaxed">
+              {step === 'google_auth'
+                ? 'Connectez-vous avec votre compte Google pour retrouver vos données Cloud Firestore.'
+                : step === 'totp_verify'
+                ? 'Saisissez le code temporaire à 6 chiffres pour déverrouiller vos tournois et parties.'
+                : 'Scannez ce QR Code avec Microsoft Authenticator pour finaliser votre accès.'}
+            </p>
           </div>
-        )}
 
-        {/* ÉTAPE 2A : VÉRIFICATION CODE MICROSOFT AUTHENTICATOR */}
-        {step === 'totp_verify' && firebaseUser && resolvedProfile && (
-          <form onSubmit={handleVerifyTotpLogin} className="space-y-4">
-            <div className="p-4 rounded-xl bg-[#19202B] border border-[#263142] space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-[#F1F4F8]">
-                  <MicrosoftLogo className="w-4 h-4 shrink-0" />
-                  <span>Microsoft Authenticator</span>
-                </div>
-                <span className="inline-flex items-center gap-1 text-[11px] font-mono text-sky-400">
-                  <Clock className="w-3 h-3" />
-                  {totpRemaining}s
-                </span>
-              </div>
-
-              <div className="text-[11px] text-[#9BA7B8] space-y-0.5">
-                <div>
-                  Compte Google :{' '}
-                  <strong className="text-[#F1F4F8] font-mono">
-                    {firebaseUser.email || firebaseUser.uid}
-                  </strong>
-                </div>
-                <div>
-                  Profil A2F :{' '}
-                  <strong className="text-emerald-400">
-                    {resolvedProfile.twoFactorAuth?.accountLabel ||
-                      resolvedProfile.displayName}
-                  </strong>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#CBD5E1] mb-1.5">
-                  Code à 6 chiffres
-                </label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  autoFocus
-                  value={otpCode}
-                  onChange={(e) => {
-                    setError(null);
-                    setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6));
-                  }}
-                  placeholder="000000"
-                  className="w-full px-4 py-3 text-center font-mono text-xl tracking-[0.4em] font-bold bg-[#131820] border border-[#2B3647] focus:border-emerald-500 rounded-xl text-[#F1F4F8] focus:outline-none"
-                />
-              </div>
+          {error && (
+            <div className="p-3.5 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs font-medium text-rose-300 break-words">
+              {error}
             </div>
+          )}
 
-            <div className="flex items-center justify-between gap-2">
+          {/* ÉTAPE 1 : CONNEXION GOOGLE FIREBASE */}
+          {step === 'google_auth' && (
+            <div className="space-y-6">
+              <div className="divide-y divide-[#202734] border-y border-[#202734] text-xs">
+                <div className="py-3.5 flex items-center justify-between gap-4">
+                  <span className="text-[#9BA7B8]">Base cloud</span>
+                  <span className="font-medium text-[#F3F5F8] flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                    Cloud Firestore isolé
+                  </span>
+                </div>
+                <div className="py-3.5 flex items-center justify-between gap-4">
+                  <span className="text-[#9BA7B8]">Protection</span>
+                  <span className="font-medium text-[#F3F5F8] flex items-center gap-2">
+                    <MicrosoftLogo className="w-3.5 h-3.5" />
+                    Google + Microsoft Authenticator
+                  </span>
+                </div>
+                <div className="py-3.5 flex items-center justify-between gap-4">
+                  <span className="text-[#9BA7B8]">Sauvegarde locale</span>
+                  <span className="font-medium text-[#F3F5F8]">
+                    Corbeille &amp; 25 points de restauration
+                  </span>
+                </div>
+              </div>
+
               <button
                 type="button"
-                onClick={handleSwitchGoogleAccount}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#19202B] hover:bg-[#232C3A] border border-[#2B3647] text-xs font-semibold text-[#CBD5E1] cursor-pointer"
+                disabled={isLoading}
+                onClick={handleGoogleSignIn}
+                className="w-full h-12 rounded-xl bg-[#D4A853] hover:bg-[#E1B968] text-[#110D05] text-sm font-semibold flex items-center justify-center gap-2.5 transition-all duration-150 cursor-pointer disabled:opacity-60 shadow-[0_6px_24px_rgba(212,168,83,0.18)]"
               >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Changer de compte</span>
-              </button>
-
-              <button
-                type="submit"
-                disabled={isLoading || otpCode.length !== 6}
-                className="flex-1 inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-[#19202B] disabled:text-[#6C788B] disabled:border disabled:border-[#263142] text-white text-xs font-bold transition-colors cursor-pointer disabled:cursor-not-allowed"
-              >
-                {otpCode.length === 6 ? (
-                  <ShieldCheck className="w-4 h-4" />
-                ) : (
-                  <Lock className="w-4 h-4" />
-                )}
+                <LogIn className="w-4 h-4" />
                 <span>
-                  {isLoading ? 'Vérification...' : 'Valider & Ouvrir Firebase'}
+                  {isLoading
+                    ? 'Connexion Google en cours...'
+                    : 'Continuer avec Google'}
                 </span>
               </button>
             </div>
-          </form>
-        )}
+          )}
 
-        {/* ÉTAPE 2B : CONFIGURATION A2F OBLIGATOIRE LORS DE LA PREMIÈRE CONNEXION */}
-        {step === 'totp_setup' && firebaseUser && resolvedProfile && (
-          <div className="space-y-4">
-            <div className="p-3 rounded-xl bg-[#D4A853]/10 border border-[#D4A853]/30 text-xs text-[#F3D79B]">
-              Connecté en tant que{' '}
-              <strong className="font-mono">
-                {firebaseUser.email || firebaseUser.uid}
-              </strong>
-              . Scannez ce QR Code avec{' '}
-              <strong>Microsoft Authenticator</strong> pour activer la
-              protection A2F sur votre base Firebase.
+          {/* ÉTAPE 2A : VÉRIFICATION CODE MICROSOFT AUTHENTICATOR */}
+          {step === 'totp_verify' && firebaseUser && resolvedProfile && (
+            <form onSubmit={handleVerifyTotpLogin} className="space-y-5">
+              <div className="bg-[#11151C] border border-[#202734] rounded-2xl p-5 space-y-4">
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#202734]">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[#F3F5F8]">
+                    <MicrosoftLogo className="w-4 h-4 shrink-0" />
+                    <span>Microsoft Authenticator</span>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-mono text-[#D4A853] tabular-nums">
+                    <Clock className="w-3.5 h-3.5" />
+                    {totpRemaining}s
+                  </span>
+                </div>
+
+                {/* Barre discrète de validité 30s */}
+                <div className="w-full h-1 rounded-full bg-[#1D2431] overflow-hidden">
+                  <div
+                    className="h-full bg-[#D4A853] transition-all duration-500"
+                    style={{ width: `${totpProgressPct}%` }}
+                  />
+                </div>
+
+                <div className="text-xs text-[#9BA7B8] space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span>Compte</span>
+                    <strong className="text-[#F3F5F8] font-mono truncate">
+                      {firebaseUser.email || firebaseUser.uid}
+                    </strong>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span>Libellé A2F</span>
+                    <strong className="text-emerald-400 truncate">
+                      {resolvedProfile.twoFactorAuth?.accountLabel ||
+                        resolvedProfile.displayName}
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="pt-1">
+                  <label className="block text-xs font-medium text-[#CBD5E1] mb-2">
+                    Code à 6 chiffres
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    autoFocus
+                    value={otpCode}
+                    onChange={(e) => {
+                      setError(null);
+                      setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                    }}
+                    placeholder="000000"
+                    className="w-full px-4 py-3.5 text-center font-mono text-2xl tracking-[0.42em] font-bold bg-[#090B0E] border border-[#2E384A] focus:border-[#D4A853] rounded-xl text-[#F3F5F8] focus:outline-none transition-colors"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={handleSwitchGoogleAccount}
+                  className="inline-flex items-center gap-1.5 px-4 h-11 rounded-xl bg-[#171C26] hover:bg-[#1D2431] border border-[#242C3B] text-xs font-semibold text-[#CBD5E1] cursor-pointer transition-colors"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Changer</span>
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={isLoading || otpCode.length !== 6}
+                  className="flex-1 inline-flex items-center justify-center gap-2 h-11 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:bg-[#171C26] disabled:text-[#697588] disabled:border disabled:border-[#202734] text-[#06130E] text-xs font-bold transition-colors cursor-pointer disabled:cursor-not-allowed"
+                >
+                  {otpCode.length === 6 ? (
+                    <ShieldCheck className="w-4 h-4" />
+                  ) : (
+                    <Lock className="w-4 h-4" />
+                  )}
+                  <span>
+                    {isLoading ? 'Vérification...' : 'Déverrouiller le carnet'}
+                  </span>
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* ÉTAPE 2B : CONFIGURATION A2F OBLIGATOIRE LORS DE LA PREMIÈRE CONNEXION */}
+          {step === 'totp_setup' && firebaseUser && resolvedProfile && (
+            <div className="space-y-4">
+              <div className="p-3.5 rounded-xl bg-[#D4A853]/10 border border-[#D4A853]/30 text-xs text-[#F3D79B] leading-relaxed">
+                Connecté en tant que{' '}
+                <strong className="font-mono">
+                  {firebaseUser.email || firebaseUser.uid}
+                </strong>
+                . Scannez ce QR Code avec{' '}
+                <strong>Microsoft Authenticator</strong> pour activer la
+                protection A2F.
+              </div>
+
+              <MicrosoftAuthenticatorPanel
+                compact
+                twoFactorAuth={resolvedProfile.twoFactorAuth}
+                accountName={
+                  resolvedProfile.displayName ||
+                  firebaseUser.displayName ||
+                  defaultName
+                }
+                onUpdateTwoFactorAuth={handleCompleteInitial2faSetup}
+              />
+
+              <div className="flex justify-start">
+                <button
+                  type="button"
+                  onClick={handleSwitchGoogleAccount}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#171C26] hover:bg-[#1D2431] border border-[#242C3B] text-xs font-semibold text-[#CBD5E1] cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Changer de compte Google</span>
+                </button>
+              </div>
             </div>
-
-            <MicrosoftAuthenticatorPanel
-              compact
-              twoFactorAuth={resolvedProfile.twoFactorAuth}
-              accountName={
-                resolvedProfile.displayName ||
-                firebaseUser.displayName ||
-                defaultName
-              }
-              onUpdateTwoFactorAuth={handleCompleteInitial2faSetup}
-            />
-
-            <div className="flex justify-start">
-              <button
-                type="button"
-                onClick={handleSwitchGoogleAccount}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#19202B] hover:bg-[#232C3A] border border-[#2B3647] text-xs font-semibold text-[#CBD5E1] cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Changer de compte Google</span>
-              </button>
-            </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

@@ -57,8 +57,8 @@ export class ErrorBoundary extends React.Component<
     }
 
     return (
-      <div className="min-h-screen bg-[#0B0E12] text-[#F1F4F8] flex items-center justify-center p-4">
-        <div className="max-w-lg w-full bg-[#131820] border border-rose-500/40 rounded-2xl p-6 space-y-4 shadow-2xl">
+      <div className="min-h-screen bg-[#090B0E] text-[#F3F5F8] flex items-center justify-center p-4">
+        <div className="max-w-lg w-full bg-[#11151C] border border-rose-500/40 rounded-2xl p-6 space-y-4 shadow-2xl">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-400 flex items-center justify-center shrink-0">
               {this.state.firestoreDetails ? (
@@ -68,12 +68,12 @@ export class ErrorBoundary extends React.Component<
               )}
             </div>
             <div>
-              <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-rose-400">
+              <div className="text-[11px] font-mono font-semibold text-rose-400">
                 {this.state.firestoreDetails
                   ? 'Erreur de sécurité ou synchronisation Firebase'
                   : 'Interruption de l’application'}
               </div>
-              <h1 className="text-lg font-bold text-[#F1F4F8] mt-0.5">
+              <h1 className="text-lg font-bold text-[#F3F5F8] font-display mt-0.5">
                 Impossible de finaliser l’opération
               </h1>
               <p className="text-xs text-[#9BA7B8] mt-1">
@@ -82,15 +82,15 @@ export class ErrorBoundary extends React.Component<
             </div>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-[#19202B] border border-[#263142] text-xs font-mono text-rose-200 space-y-1.5 break-all">
+          <div className="p-3.5 rounded-xl bg-[#171C26] border border-[#202734] text-xs font-mono text-rose-200 space-y-1.5 break-all">
             {this.state.firestoreDetails && (
               <div className="text-[11px] text-[#9BA7B8]">
                 Opération :{' '}
-                <span className="text-[#F1F4F8] font-bold">
+                <span className="text-[#F3F5F8] font-bold">
                   {this.state.firestoreDetails.operationType}
                 </span>{' '}
                 · Chemin :{' '}
-                <span className="text-[#F1F4F8] font-bold">
+                <span className="text-[#F3F5F8] font-bold">
                   {this.state.firestoreDetails.path || '—'}
                 </span>
               </div>

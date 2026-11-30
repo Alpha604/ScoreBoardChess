@@ -4,6 +4,7 @@ import {
   AlertCircle,
   Check,
   CheckCircle2,
+  Clock,
   Copy,
   KeyRound,
   RefreshCw,
@@ -204,23 +205,23 @@ export const MicrosoftAuthenticatorPanel: React.FC<
 
   if (isEnabled) {
     return (
-      <div className="bg-[#131820] border border-emerald-500/30 rounded-2xl p-4 sm:p-5 space-y-4">
+      <div className="bg-[#11151C] border border-emerald-500/30 rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#19202B] border border-emerald-500/40 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#171C26] border border-emerald-500/40 flex items-center justify-center shrink-0">
               <MicrosoftLogo className="w-5 h-5" />
             </div>
             <div>
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-400">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold text-emerald-400">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 A2F Microsoft Authenticator · Active
               </div>
-              <h3 className="text-sm sm:text-base font-bold text-[#F1F4F8] mt-0.5">
+              <h3 className="text-sm sm:text-base font-bold text-[#F3F5F8] mt-0.5">
                 Protection stricte par code à 6 chiffres
               </h3>
               <p className="text-xs text-[#9BA7B8] mt-0.5">
                 Compte :{' '}
-                <span className="font-mono text-[#F1F4F8]">
+                <span className="font-mono text-[#F3F5F8]">
                   {twoFactorAuth?.accountLabel || accountName || 'Joueur FIDE'}
                 </span>
                 {twoFactorAuth?.activatedAt && (
@@ -236,8 +237,8 @@ export const MicrosoftAuthenticatorPanel: React.FC<
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-mono text-[#9BA7B8] bg-[#19202B] border border-[#263142] px-2.5 py-1.5 rounded-xl">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+          <div className="flex items-center gap-2 text-xs font-mono text-[#9BA7B8] bg-[#171C26] border border-[#202734] px-2.5 py-1.5 rounded-xl">
+            <Clock className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <span>Renouvellement : {secondsLeft}s</span>
           </div>
         </div>
@@ -266,7 +267,7 @@ export const MicrosoftAuthenticatorPanel: React.FC<
                 setManageCode('');
                 setManageMode('test');
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#19202B] border border-[#2B3647] text-xs font-semibold text-[#F1F4F8] hover:border-emerald-500/50 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#171C26] border border-[#242C3B] text-xs font-semibold text-[#F3F5F8] hover:border-emerald-500/50 transition-colors cursor-pointer"
             >
               <Check className="w-3.5 h-3.5 text-emerald-400" />
               <span>Tester un code</span>
@@ -280,7 +281,7 @@ export const MicrosoftAuthenticatorPanel: React.FC<
                 setManageCode('');
                 setManageMode('rotate');
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#19202B] border border-[#2B3647] text-xs font-semibold text-[#CBD5E1] hover:text-white transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#171C26] border border-[#242C3B] text-xs font-semibold text-[#CBD5E1] hover:text-white transition-colors cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5 text-[#D4A853]" />
               <span>Changer d’appareil</span>
@@ -303,9 +304,9 @@ export const MicrosoftAuthenticatorPanel: React.FC<
         ) : (
           <form
             onSubmit={handleManageSubmit}
-            className="p-3.5 bg-[#19202B] border border-[#2B3647] rounded-xl space-y-3"
+            className="p-3.5 bg-[#171C26] border border-[#242C3B] rounded-xl space-y-3"
           >
-            <div className="text-xs font-semibold text-[#F1F4F8]">
+            <div className="text-xs font-semibold text-[#F3F5F8]">
               {manageMode === 'test'
                 ? 'Vérifier la synchronisation avec Microsoft Authenticator'
                 : manageMode === 'rotate'
@@ -324,7 +325,7 @@ export const MicrosoftAuthenticatorPanel: React.FC<
                   setManageCode(e.target.value.replace(/\D/g, '').slice(0, 6))
                 }
                 placeholder="000000"
-                className="flex-1 px-3 py-2 bg-[#131820] border border-[#2B3647] rounded-xl font-mono text-base font-bold tracking-[0.35em] text-center text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
+                className="flex-1 px-3 py-2 bg-[#090B0E] border border-[#242C3B] rounded-xl font-mono text-base font-bold tracking-[0.35em] text-center text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
               />
               <div className="flex items-center gap-2 justify-end">
                 <button
@@ -333,7 +334,7 @@ export const MicrosoftAuthenticatorPanel: React.FC<
                     setManageMode('idle');
                     setErrorMsg(null);
                   }}
-                  className="px-3 py-2 rounded-xl bg-[#131820] border border-[#2B3647] text-xs font-semibold text-[#9BA7B8] cursor-pointer"
+                  className="px-3 py-2 rounded-xl bg-[#0D1016] border border-[#242C3B] text-xs font-semibold text-[#9BA7B8] cursor-pointer"
                 >
                   Annuler
                 </button>
@@ -359,21 +360,21 @@ export const MicrosoftAuthenticatorPanel: React.FC<
   // MODE CONFIGURATION / APPARIEMENT MICROSOFT AUTHENTICATOR
   return (
     <div
-      className={`bg-[#131820] border border-[#D4A853]/35 rounded-2xl ${
+      className={`bg-[#11151C] border border-[#D4A853]/35 rounded-2xl ${
         compact ? 'p-3.5 sm:p-4 space-y-3.5' : 'p-4 sm:p-5 space-y-4'
       }`}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#19202B] border border-[#D4A853]/40 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#171C26] border border-[#D4A853]/40 flex items-center justify-center shrink-0">
             <MicrosoftLogo className="w-5 h-5" />
           </div>
           <div>
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-[#D4A853]">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold text-[#D4A853]">
               <ShieldAlert className="w-3.5 h-3.5" />
               Configuration A2F · Microsoft Authenticator
             </div>
-            <h3 className="text-sm sm:text-base font-bold text-[#F1F4F8] mt-0.5">
+            <h3 className="text-sm sm:text-base font-bold text-[#F3F5F8] mt-0.5">
               Associer Microsoft Authenticator
             </h3>
             <p className="text-xs text-[#9BA7B8] mt-0.5">
@@ -412,7 +413,7 @@ export const MicrosoftAuthenticatorPanel: React.FC<
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
         {/* QR Code Microsoft Authenticator */}
-        <div className="md:col-span-5 flex flex-col items-center justify-center p-3.5 bg-[#19202B] border border-[#263142] rounded-xl space-y-2.5">
+        <div className="md:col-span-5 flex flex-col items-center justify-center p-3.5 bg-[#171C26] border border-[#202734] rounded-xl space-y-2.5">
           {qrDataUrl ? (
             <div className="p-2 bg-white rounded-xl shadow-md">
               <img
@@ -422,16 +423,16 @@ export const MicrosoftAuthenticatorPanel: React.FC<
               />
             </div>
           ) : (
-            <div className="w-40 h-40 rounded-xl bg-[#131820] flex items-center justify-center text-xs text-[#6C788B]">
+            <div className="w-40 h-40 rounded-xl bg-[#090B0E] flex items-center justify-center text-xs text-[#697588]">
               Génération QR...
             </div>
           )}
 
           <div className="w-full space-y-1">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-[#6C788B] text-center">
+            <div className="text-[11px] font-mono text-[#697588] text-center">
               Clé manuelle (si sans caméra)
             </div>
-            <div className="flex items-center gap-1.5 bg-[#131820] border border-[#2B3647] rounded-lg px-2.5 py-1.5">
+            <div className="flex items-center gap-1.5 bg-[#090B0E] border border-[#242C3B] rounded-lg px-2.5 py-1.5">
               <code className="flex-1 text-[11px] font-mono text-[#D4A853] break-all text-center select-all">
                 {formatSecretForDisplay(pendingSecret)}
               </code>
@@ -439,7 +440,7 @@ export const MicrosoftAuthenticatorPanel: React.FC<
                 type="button"
                 onClick={handleCopySecret}
                 aria-label="Copier la clé secrète"
-                className="p-1 rounded hover:bg-[#19202B] text-[#9BA7B8] hover:text-white cursor-pointer shrink-0"
+                className="p-1 rounded hover:bg-[#171C26] text-[#9BA7B8] hover:text-white cursor-pointer shrink-0"
               >
                 {copiedSecret ? (
                   <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -453,8 +454,8 @@ export const MicrosoftAuthenticatorPanel: React.FC<
 
         {/* Étapes + Vérification premier code */}
         <div className="md:col-span-7 space-y-3 text-xs">
-          <div className="p-3 bg-[#19202B] border border-[#263142] rounded-xl space-y-2">
-            <div className="flex items-center gap-2 font-semibold text-[#F1F4F8]">
+          <div className="p-3 bg-[#171C26] border border-[#202734] rounded-xl space-y-2">
+            <div className="flex items-center gap-2 font-semibold text-[#F3F5F8]">
               <Smartphone className="w-4 h-4 text-sky-400 shrink-0" />
               <span>Étapes sur votre téléphone :</span>
             </div>
@@ -475,9 +476,9 @@ export const MicrosoftAuthenticatorPanel: React.FC<
             </ol>
           </div>
 
-          <div className="p-3 bg-[#19202B] border border-[#263142] rounded-xl space-y-2.5">
+          <div className="p-3 bg-[#171C26] border border-[#202734] rounded-xl space-y-2.5">
             <div className="flex items-center justify-between">
-              <label className="font-semibold text-[#F1F4F8] flex items-center gap-1.5">
+              <label className="font-semibold text-[#F3F5F8] flex items-center gap-1.5">
                 <KeyRound className="w-3.5 h-3.5 text-emerald-400" />
                 <span>Code Microsoft Authenticator (6 chiffres)</span>
               </label>
@@ -504,7 +505,7 @@ export const MicrosoftAuthenticatorPanel: React.FC<
                   }
                 }}
                 placeholder="123456"
-                className="flex-1 px-3 py-2.5 bg-[#131820] border border-[#2B3647] rounded-xl font-mono text-base font-bold tracking-[0.35em] text-center text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
+                className="flex-1 px-3 py-2.5 bg-[#090B0E] border border-[#242C3B] rounded-xl font-mono text-base font-bold tracking-[0.35em] text-center text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
               />
               <button
                 type="button"

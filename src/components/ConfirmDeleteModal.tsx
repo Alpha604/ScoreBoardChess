@@ -65,17 +65,17 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-60 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-xs p-0 sm:p-4 overflow-y-auto">
-      <div className="bg-[#131820] border border-rose-500/35 rounded-t-3xl sm:rounded-2xl max-w-lg w-full p-4 sm:p-6 space-y-5 max-h-[92dvh] overflow-y-auto pb-safe">
-        <div className="flex items-start justify-between gap-3 border-b border-[#232C3A] pb-4">
+    <div className="fixed inset-0 z-60 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto">
+      <div className="liquid-glass-sheet bg-[#11151C]/95 border border-rose-500/35 rounded-t-3xl sm:rounded-2xl max-w-lg w-full p-4 sm:p-6 space-y-5 max-h-[92dvh] overflow-y-auto pb-safe">
+        <div className="flex items-start justify-between gap-3 border-b border-[#202734] pb-4">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 flex items-center justify-center shrink-0">
               <AlertTriangle className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-[#F1F4F8] font-display">{title}</h3>
+              <h3 className="text-base font-bold text-[#F3F5F8] font-display">{title}</h3>
               <p className="text-xs text-[#9BA7B8] mt-0.5">
-                {subtitle || 'Cette suppression mettra à jour votre JSONBin.'}
+                {subtitle || 'Cette suppression mettra à jour votre base Cloud Firestore.'}
               </p>
             </div>
           </div>
@@ -90,12 +90,12 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
           </IconButton>
         </div>
 
-        <div className="p-4 bg-[#19202B] border border-[#232C3A] rounded-xl space-y-3">
-          <div className="flex items-center justify-between border-b border-[#232C3A] pb-2">
+        <div className="p-4 bg-[#171C26] border border-[#202734] rounded-xl space-y-3">
+          <div className="flex items-center justify-between border-b border-[#202734] pb-2">
             <span className="text-xs font-semibold text-rose-400">
               Élément ciblé
             </span>
-            <span className="text-xs font-bold text-[#F1F4F8] text-right">
+            <span className="text-xs font-bold text-[#F3F5F8] text-right">
               {itemName}
             </span>
           </div>
@@ -105,10 +105,10 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
               {details.map((d, idx) => (
                 <div
                   key={idx}
-                  className="p-2.5 bg-[#131820] border border-[#232C3A] rounded-lg flex flex-col justify-between"
+                  className="p-2.5 bg-[#0D1016] border border-[#202734] rounded-lg flex flex-col justify-between"
                 >
                   <span className="text-[11px] text-[#9BA7B8]">{d.label}</span>
-                  <span className="font-mono font-semibold text-[#F1F4F8] mt-0.5">{d.value}</span>
+                  <span className="font-mono font-semibold text-[#F3F5F8] mt-0.5">{d.value}</span>
                 </div>
               ))}
             </div>
@@ -132,7 +132,7 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
               {secondsLeft > 0 ? `${secondsLeft}s` : 'Prêt'}
             </span>
           </div>
-          <div className="w-full h-1.5 bg-[#19202B] rounded-full overflow-hidden">
+          <div className="w-full h-1.5 bg-[#171C26] rounded-full overflow-hidden">
             <div
               style={{ width: `${((3 - secondsLeft) / 3) * 100}%` }}
               className="h-full bg-rose-500 transition-all duration-700"
@@ -140,7 +140,7 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#232C3A]">
+        <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#202734]">
           <IconButton
             label="Annuler"
             variant="surface"

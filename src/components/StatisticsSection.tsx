@@ -781,12 +781,12 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4 border-b border-[#232C3A] pb-4">
+      <div className="flex items-center justify-between gap-4 border-b border-[#202734] pb-4">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-[#F1F4F8]">
-            Statistiques & Évolution Elo
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#F3F5F8]">
+            Statistiques &amp; Évolution Elo
           </h1>
-          <p className="text-xs text-[#9BA7B8] mt-1">
+          <p className="text-xs text-[#8F9CB0] mt-1">
             Courbe mensuelle FIDE, performance par cadence, répertoire d’ouvertures et simulateur officiel.
           </p>
         </div>
@@ -801,25 +801,25 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
         </IconButton>
       </div>
 
-      {/* 1. Classement et bilan dans chacune des 3 cadences */}
+      {/* 1. Classement et bilan dans chacune des 3 cadences (sans cartes imbriquées) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {cadenceStats.map((c) => (
           <div
             key={c.tc}
-            className="bg-[#131820] border border-[#232C3A] rounded-2xl p-5 space-y-4"
+            className="bg-[#11151C] border border-[#202734] rounded-2xl overflow-hidden flex flex-col justify-between"
           >
-            <div className="flex items-start justify-between">
+            <div className="p-5 flex items-start justify-between">
               <div>
-                <div className={`text-[11px] font-mono font-bold uppercase tracking-wider ${c.accentText}`}>
+                <div className={`text-xs font-medium ${c.accentText}`}>
                   {c.label}
                 </div>
                 <div className={`text-3xl font-mono tabular-nums font-bold mt-1.5 ${c.eloColor}`}>
                   {c.currentElo}{' '}
-                  <span className="text-xs font-normal text-[#6C788B]">Elo</span>
+                  <span className="text-xs font-normal text-[#697588]">Elo</span>
                 </div>
               </div>
               <div className="text-right font-mono tabular-nums">
-                <div className="text-[11px] text-[#6C788B]">Bilan parties</div>
+                <div className="text-[11px] font-sans text-[#697588]">Bilan parties</div>
                 <div
                   className={`text-sm font-bold mt-1 ${
                     c.netElo >= 0 ? 'text-emerald-400' : 'text-rose-400'
@@ -830,35 +830,39 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[#232C3A] text-xs">
-              <div className="p-2.5 rounded-xl bg-[#19202B] border border-[#232C3A]">
-                <div className="text-[#6C788B] text-[11px]">Parties</div>
-                <div className="font-mono tabular-nums font-bold text-[#F1F4F8] mt-0.5">
+            <div className="grid grid-cols-3 divide-x divide-[#202734] border-y border-[#202734] bg-[#0D1016]/55 text-xs">
+              <div className="py-3 px-4">
+                <div className="text-[#697588] text-[11px]">Parties</div>
+                <div className="font-mono tabular-nums font-bold text-[#F3F5F8] mt-0.5">
                   {c.count}
                 </div>
               </div>
-              <div className="p-2.5 rounded-xl bg-[#19202B] border border-[#232C3A]">
-                <div className="text-[#6C788B] text-[11px]">Victoires</div>
+              <div className="py-3 px-4">
+                <div className="text-[#697588] text-[11px]">Victoires</div>
                 <div className="font-mono tabular-nums font-bold text-emerald-400 mt-0.5">
                   {c.winRate}%
                 </div>
               </div>
-              <div className="p-2.5 rounded-xl bg-[#19202B] border border-[#232C3A]">
-                <div className="text-[#6C788B] text-[11px]">Perf. FIDE</div>
+              <div className="py-3 px-4">
+                <div className="text-[#697588] text-[11px]">Perf. FIDE</div>
                 <div className="font-mono tabular-nums font-bold text-[#D4A853] mt-0.5">
                   {c.perf || '—'}
                 </div>
               </div>
             </div>
 
-            <div className="space-y-1.5 pt-1">
+            <div className="p-4 space-y-2">
               <div className="flex items-center justify-between text-xs font-mono tabular-nums">
-                <span className="text-emerald-400 font-bold">{c.wins}V</span>
-                <span className="text-[#D4A853] font-bold">{c.draws}N</span>
-                <span className="text-rose-400 font-bold">{c.losses}D</span>
-                <span className="text-[#9BA7B8]">Moy. adv : {c.avgOpp || '—'}</span>
+                <span>
+                  <span className="text-emerald-400 font-bold">{c.wins}V</span>
+                  <span className="text-[#3A4558] mx-1.5">·</span>
+                  <span className="text-[#D4A853] font-bold">{c.draws}N</span>
+                  <span className="text-[#3A4558] mx-1.5">·</span>
+                  <span className="text-rose-400 font-bold">{c.losses}D</span>
+                </span>
+                <span className="text-[#8F9CB0]">Moy. adv {c.avgOpp || '—'}</span>
               </div>
-              <div className="w-full h-1.5 bg-[#19202B] rounded-full overflow-hidden flex">
+              <div className="w-full h-1.5 bg-[#171C26] rounded-full overflow-hidden flex">
                 <div
                   style={{ width: `${c.winRate}%` }}
                   className="bg-emerald-500 h-full"
@@ -878,19 +882,19 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
       </div>
 
       {/* 2. Graphique d'évolution mensuelle de l'Elo */}
-      <div className="bg-[#131820] border border-[#232C3A] rounded-2xl p-6 space-y-4">
+      <div className="bg-[#11151C] border border-[#202734] rounded-2xl p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="font-display text-base font-bold text-[#F1F4F8] flex items-center gap-2">
+            <h2 className="font-display text-lg font-semibold text-[#F3F5F8] flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-emerald-400" />
               Courbe d’évolution mensuelle FIDE
             </h2>
-            <p className="text-xs text-[#9BA7B8] mt-0.5">
+            <p className="text-xs text-[#8F9CB0] mt-0.5">
               Publication mensuelle au 1er du mois en Classique, Rapide et Blitz.
             </p>
           </div>
-          <div className="text-xs font-mono font-bold text-[#D4A853]">
-            Objectif : {profile.targetElo} Elo
+          <div className="text-xs font-mono font-semibold text-[#D4A853]">
+            Objectif {profile.targetElo} Elo
           </div>
         </div>
 
@@ -900,52 +904,52 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
         />
       </div>
 
-      {/* 2b. Tableau des variations d'Elo par mois et par cadence (style FIDE) */}
-      <div className="bg-[#131820] border border-[#232C3A] rounded-2xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#232C3A] bg-[#0F131A] flex flex-wrap items-center justify-between gap-2">
+      {/* 2b. Tableau des variations d'Elo par mois et par cadence */}
+      <div className="bg-[#11151C] border border-[#202734] rounded-2xl overflow-hidden">
+        <div className="px-5 py-4 atelier-header-strip flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="font-display text-sm font-bold text-[#F1F4F8] flex items-center gap-2">
+            <h2 className="font-display text-base font-semibold text-[#F3F5F8] flex items-center gap-2">
               <Calendar className="w-4 h-4 text-[#D4A853]" />
-              Variations d’Elo par mois & cadence
+              Variations d’Elo par mois &amp; cadence
             </h2>
-            <p className="text-xs text-[#9BA7B8] mt-0.5">
+            <p className="text-xs text-[#8F9CB0] mt-0.5">
               Les tournois joués un mois comptent pour la liste FIDE du mois suivant (ex. sept. → oct.) — cliquez sur « Voir » ou « Modifier ».
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-mono text-[#6C788B]">
+            <span className="text-xs font-mono text-[#697588]">
               {monthlyVariations.length} période{monthlyVariations.length > 1 ? 's' : ''}
             </span>
           </div>
         </div>
 
         {monthlyVariations.length === 0 ? (
-          <div className="p-8 text-center text-xs text-[#6C788B]">
+          <div className="p-8 text-center text-xs text-[#697588]">
             Aucune variation mensuelle enregistrée pour le moment.
           </div>
         ) : (
           <>
-            {/* VUE MOBILE : Cartes mensuelles (< 640px) */}
-            <div className="sm:hidden divide-y divide-[#232C3A]">
+            {/* VUE MOBILE */}
+            <div className="sm:hidden divide-y divide-[#202734]">
               {(showAllMonthlyPeriods
                 ? monthlyVariations
                 : monthlyVariations.slice(0, 6)
               ).map((row) => (
                 <div key={row.period} className="p-4 space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono font-bold text-sm text-[#F1F4F8]">
+                    <span className="font-mono font-bold text-sm text-[#F3F5F8]">
                       {row.label}
                     </span>
                     <button
                       type="button"
                       onClick={() => jumpToEditMonth(row.period)}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#19202B] border border-[#2B3647] text-[11px] font-semibold text-[#CBD5E1] cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#171C26] border border-[#242C3B] text-[11px] font-semibold text-[#CBD5E1] cursor-pointer"
                     >
                       <Edit3 className="w-3 h-3" />
                       <span>{row.record ? 'Éditer' : 'Saisir'}</span>
                     </button>
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-3 divide-x divide-[#202734] border border-[#202734] rounded-xl overflow-hidden bg-[#0D1016]/60">
                     {(
                       [
                         {
@@ -982,21 +986,19 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                                 : { period: row.period, cadence: item.cad }
                             );
                           }}
-                          className={`p-2 rounded-xl border text-left transition-colors ${
+                          className={`p-2.5 text-left transition-colors ${
                             !cell.hasActivity && cell.games.length === 0
-                              ? 'bg-[#0F131A]/70 border-[#232C3A] opacity-60 cursor-default'
+                              ? 'opacity-55 cursor-default'
                               : isSelected
-                              ? 'bg-emerald-500/15 border-emerald-500/50 cursor-pointer'
-                              : 'bg-[#19202B] border-[#263142] active:border-[#475569] cursor-pointer'
+                              ? 'bg-emerald-500/15 cursor-pointer'
+                              : 'hover:bg-[#171C26] cursor-pointer'
                           }`}
                         >
-                          <div
-                            className={`text-[10px] font-bold uppercase tracking-wider ${item.titleColor}`}
-                          >
+                          <div className={`text-[11px] font-semibold ${item.titleColor}`}>
                             {item.label}
                           </div>
                           {!cell.hasActivity ? (
-                            <div className="text-[11px] text-[#6C788B] mt-1 font-mono">
+                            <div className="text-[11px] text-[#697588] mt-1 font-mono">
                               —
                             </div>
                           ) : (
@@ -1016,7 +1018,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                                   ? `▼${cell.delta.toFixed(1)}`
                                   : '0.0'}
                               </span>
-                              <Eye className="w-3 h-3 text-[#9BA7B8] shrink-0" />
+                              <Eye className="w-3 h-3 text-[#8F9CB0] shrink-0" />
                             </div>
                           )}
                         </button>
@@ -1027,38 +1029,38 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
               ))}
             </div>
 
-            {/* VUE DESKTOP : Tableau (>= 640px) */}
+            {/* VUE DESKTOP */}
             <div className="hidden sm:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[#232C3A] text-xs font-bold tracking-wide">
-                    <th className="py-3 px-5 bg-[#0F131A] text-[#9BA7B8] w-36">
+                  <tr className="border-b border-[#202734] text-xs font-semibold">
+                    <th className="py-3 px-5 bg-[#0D1016] text-[#8F9CB0] w-36">
                       Période
                     </th>
-                    <th className="py-3 px-5 bg-emerald-500/12 text-emerald-400 border-l border-[#232C3A] text-center">
+                    <th className="py-3 px-5 bg-emerald-500/10 text-emerald-400 border-l border-[#202734] text-center">
                       Classique
                     </th>
-                    <th className="py-3 px-5 bg-[#D4A853]/12 text-[#D4A853] border-l border-[#232C3A] text-center">
+                    <th className="py-3 px-5 bg-[#D4A853]/10 text-[#D4A853] border-l border-[#202734] text-center">
                       Rapide
                     </th>
-                    <th className="py-3 px-5 bg-sky-500/12 text-sky-400 border-l border-[#232C3A] text-center">
+                    <th className="py-3 px-5 bg-sky-500/10 text-sky-400 border-l border-[#202734] text-center">
                       Blitz
                     </th>
-                    <th className="py-3 px-4 bg-[#0F131A] text-[#6C788B] border-l border-[#232C3A] text-right w-24">
+                    <th className="py-3 px-4 bg-[#0D1016] text-[#697588] border-l border-[#202734] text-right w-24">
                       Éditer
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#232C3A] text-xs">
+                <tbody className="divide-y divide-[#202734] text-xs">
                   {(showAllMonthlyPeriods
                     ? monthlyVariations
                     : monthlyVariations.slice(0, 6)
                   ).map((row) => (
                     <tr
                       key={row.period}
-                      className="hover:bg-[#19202B]/60 transition-colors"
+                      className="hover:bg-[#171C26]/70 transition-colors"
                     >
-                      <td className="py-3 px-5 font-mono tabular-nums font-bold text-[#F1F4F8] whitespace-nowrap">
+                      <td className="py-3 px-5 font-mono tabular-nums font-bold text-[#F3F5F8] whitespace-nowrap">
                         {row.label}
                       </td>
                       {(['Standard', 'Rapid', 'Blitz'] as TimeControlCategory[]).map(
@@ -1071,10 +1073,10 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                           return (
                             <td
                               key={cad}
-                              className="py-3 px-5 border-l border-[#232C3A]/70 whitespace-nowrap"
+                              className="py-3 px-5 border-l border-[#202734]/70 whitespace-nowrap"
                             >
                               {!cell.hasActivity ? (
-                                <span className="text-[#6C788B]">
+                                <span className="text-[#697588]">
                                   Aucune partie
                                 </span>
                               ) : (
@@ -1090,8 +1092,8 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                                     }
                                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                                       isSelected
-                                        ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300'
-                                        : 'bg-[#19202B] border-[#2B3647] text-[#F1F4F8] hover:border-[#475569]'
+                                        ? 'bg-emerald-500/15 border-emerald-500/45 text-emerald-300'
+                                        : 'bg-[#171C26] border-[#242C3B] text-[#F3F5F8] hover:border-[#3A475E]'
                                     }`}
                                   >
                                     <Eye className="w-3.5 h-3.5 opacity-80" />
@@ -1127,11 +1129,11 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                           );
                         }
                       )}
-                      <td className="py-3 px-4 border-l border-[#232C3A]/70 text-right whitespace-nowrap">
+                      <td className="py-3 px-4 border-l border-[#202734]/70 text-right whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => jumpToEditMonth(row.period)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#19202B] hover:bg-[#232C3A] border border-[#2B3647] text-[11px] font-semibold text-[#CBD5E1] cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#171C26] hover:bg-[#1D2431] border border-[#242C3B] text-[11px] font-semibold text-[#CBD5E1] cursor-pointer"
                         >
                           <Edit3 className="w-3 h-3" />
                           <span>{row.record ? 'Modifier' : 'Saisir'}</span>
@@ -1145,15 +1147,15 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
 
             {/* Détail du mois + cadence sélectionné */}
             {activeVariationDetail && (
-              <div className="border-t border-[#232C3A] bg-[#0F131A] p-4 sm:p-5 space-y-4">
+              <div className="border-t border-[#202734] bg-[#0D1016] p-4 sm:p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="font-mono font-bold text-sm text-[#F1F4F8]">
+                    <span className="font-mono font-bold text-sm text-[#F3F5F8]">
                       {activeVariationDetail.periodLabel}
                     </span>
                     <span className="text-[#475569]">·</span>
                     <span
-                      className={`text-xs font-bold uppercase tracking-wider ${
+                      className={`text-xs font-semibold ${
                         activeVariationDetail.cell.cadence === 'Standard'
                           ? 'text-emerald-400'
                           : activeVariationDetail.cell.cadence === 'Rapid'
@@ -1184,7 +1186,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                         : '0.0 pt'}
                     </span>
                     {activeVariationDetail.cell.isManualRecord && (
-                      <span className="px-2 py-0.5 rounded-md bg-[#19202B] border border-[#2B3647] text-[10px] font-mono text-[#9BA7B8]">
+                      <span className="px-2 py-0.5 rounded-md bg-[#171C26] border border-[#242C3B] text-[10px] font-mono text-[#9BA7B8]">
                         Écart manuel
                       </span>
                     )}
@@ -1194,9 +1196,9 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                     <button
                       type="button"
                       onClick={() => jumpToEditMonth(activeVariationDetail.period)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#19202B] hover:bg-[#232C3A] border border-[#2B3647] text-[11px] font-semibold text-[#F1F4F8] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#171C26] hover:bg-[#1D2431] border border-[#242C3B] text-[11px] font-semibold text-[#F3F5F8] cursor-pointer"
                     >
-                      <Edit3 className="w-3 h-3 text-emerald-400" />
+                      <Edit3 className="w-3 h-3 text-[#D4A853]" />
                       <span>Modifier cet écart</span>
                     </button>
                     <IconButton
@@ -1216,7 +1218,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                     <Calendar className="w-3.5 h-3.5 text-[#D4A853] shrink-0" />
                     <span>
                       Parties et tournois pris en compte pour la liste FIDE de{' '}
-                      <strong className="text-[#F1F4F8]">
+                      <strong className="text-[#F3F5F8]">
                         {formatPeriodLabel(activeVariationDetail.period)}
                       </strong>{' '}
                       (joués le mois précédent).
@@ -1226,7 +1228,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
 
                 {activeVariationDetail.cell.manualTournaments.length > 0 && (
                   <div className="space-y-2">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#9BA7B8]">
+                    <div className="text-[11px] font-semibold text-[#8F9CB0]">
                       Tournois avec bilan Elo saisi manuellement
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1235,14 +1237,14 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                         return (
                           <div
                             key={t.id}
-                            className="p-3 rounded-xl bg-[#19202B] border border-[#263142] flex items-center justify-between gap-3 text-xs"
+                            className="p-3 rounded-xl bg-[#11151C] border border-[#202734] flex items-center justify-between gap-3 text-xs"
                           >
                             <div className="min-w-0">
-                              <div className="font-semibold text-[#F1F4F8] flex items-center gap-1.5 truncate">
+                              <div className="font-semibold text-[#F3F5F8] flex items-center gap-1.5 truncate">
                                 <Trophy className="w-3.5 h-3.5 text-[#D4A853] shrink-0" />
                                 <span className="truncate">{t.name}</span>
                               </div>
-                              <div className="text-[11px] font-mono text-[#6C788B] mt-0.5">
+                              <div className="text-[11px] font-mono text-[#697588] mt-0.5">
                                 {t.startDate} → {t.endDate}
                                 {t.manualPerformance
                                   ? ` · Perf ${t.manualPerformance}`
@@ -1270,10 +1272,10 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                       {activeVariationDetail.cell.games.map((g) => (
                         <div
                           key={g.id}
-                          className="p-3 rounded-xl bg-[#131820] border border-[#232C3A] flex items-center justify-between gap-3 text-xs"
+                          className="p-3 rounded-xl bg-[#11151C] border border-[#202734] flex items-center justify-between gap-3 text-xs"
                         >
                           <div className="min-w-0">
-                            <div className="font-semibold text-[#F1F4F8] flex items-center gap-1.5">
+                            <div className="font-semibold text-[#F3F5F8] flex items-center gap-1.5">
                               <FederationFlag
                                 code={g.opponentFederation || 'FRA'}
                                 size="xs"
@@ -1332,10 +1334,10 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                     </div>
 
                     {/* Tableau détail desktop (>= 640px) */}
-                    <div className="hidden sm:block overflow-x-auto border border-[#232C3A] rounded-xl bg-[#131820]">
+                    <div className="hidden sm:block overflow-x-auto border border-[#202734] rounded-xl bg-[#11151C]">
                       <table className="w-full text-left border-collapse">
                         <thead>
-                          <tr className="border-b border-[#232C3A] bg-[#19202B]/70 text-[11px] font-mono uppercase tracking-wider text-[#6C788B]">
+                          <tr className="border-b border-[#202734] bg-[#0D1016] text-xs font-medium text-[#8F9CB0]">
                             <th className="py-2.5 px-4">Date</th>
                             <th className="py-2.5 px-4">Tournoi</th>
                             <th className="py-2.5 px-4">Adversaire</th>
@@ -1344,16 +1346,16 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                             <th className="py-2.5 px-4 text-right">Variation</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#232C3A] text-xs">
+                        <tbody className="divide-y divide-[#202734] text-xs">
                           {activeVariationDetail.cell.games.map((g) => (
-                            <tr key={g.id} className="hover:bg-[#19202B]">
+                            <tr key={g.id} className="hover:bg-[#171C26]">
                               <td className="py-2.5 px-4 font-mono text-[#9BA7B8] whitespace-nowrap">
                                 {g.datePlayed}
                               </td>
                               <td className="py-2.5 px-4 text-[#CBD5E1] truncate max-w-[200px]">
                                 {g.tournamentName}
                               </td>
-                              <td className="py-2.5 px-4 font-semibold text-[#F1F4F8]">
+                              <td className="py-2.5 px-4 font-semibold text-[#F3F5F8]">
                                 <span className="inline-flex items-center gap-2">
                                   <FederationFlag
                                     code={g.opponentFederation || 'FRA'}
@@ -1372,7 +1374,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                                   </span>
                                 </span>
                               </td>
-                              <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#F1F4F8]">
+                              <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#F3F5F8]">
                                 {g.opponentEloUnknown || !g.opponentElo
                                   ? '?'
                                   : g.opponentElo}
@@ -1415,7 +1417,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                   </>
                 ) : (
                   activeVariationDetail.cell.recordFallback && (
-                    <div className="p-3.5 rounded-xl bg-[#19202B] border border-[#263142] text-xs text-[#CBD5E1] flex flex-wrap items-center justify-between gap-2">
+                    <div className="p-3.5 rounded-xl bg-[#11151C] border border-[#202734] text-xs text-[#CBD5E1] flex flex-wrap items-center justify-between gap-2">
                       <span>
                         Issue du relevé mensuel FIDE
                         {activeVariationDetail.cell.recordFallback.gamesCount > 0
@@ -1444,11 +1446,11 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
             )}
 
             {monthlyVariations.length > 6 && (
-              <div className="px-5 py-3 border-t border-[#232C3A] bg-[#0F131A]">
+              <div className="px-5 py-3 border-t border-[#202734] bg-[#0D1016]">
                 <button
                   type="button"
                   onClick={() => setShowAllMonthlyPeriods((prev) => !prev)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#19202B] border border-[#2B3647] text-xs font-semibold text-[#CBD5E1] hover:text-[#F1F4F8] hover:border-[#475569] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#171C26] border border-[#242C3B] text-xs font-semibold text-[#CBD5E1] hover:text-[#F3F5F8] hover:border-[#D4A853]/40 transition-colors cursor-pointer"
                 >
                   {showAllMonthlyPeriods ? (
                     <>
@@ -1472,23 +1474,25 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
 
       {/* 3. Bilan Blancs vs Noirs + Simulateur FIDE */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-6 bg-[#131820] border border-[#232C3A] rounded-2xl p-6 space-y-4">
-          <h3 className="font-display text-base font-bold text-[#F1F4F8]">
-            Performance par Couleur
-          </h3>
+        <div className="lg:col-span-6 bg-[#11151C] border border-[#202734] rounded-2xl overflow-hidden flex flex-col">
+          <div className="px-5 py-3.5 atelier-header-strip">
+            <h3 className="font-display text-base font-semibold text-[#F3F5F8]">
+              Performance par couleur
+            </h3>
+          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="p-4 bg-[#19202B] border border-[#232C3A] rounded-xl space-y-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[#202734] flex-1">
+            <div className="p-5 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-2 text-xs font-bold text-[#F1F4F8]">
-                  <span className="w-3.5 h-3.5 rounded-sm bg-[#F1F4F8] border border-[#9BA7B8]" />
+                <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#F3F5F8]">
+                  <span className="w-3.5 h-3.5 rounded-sm bg-[#DCD6C8] border border-[#8F9CB0]" />
                   Avec les Blancs
                 </span>
-                <span className="text-xs font-mono text-[#9BA7B8]">
+                <span className="text-xs font-mono text-[#8F9CB0]">
                   {colorStats.white.count} p.
                 </span>
               </div>
-              <div className="text-2xl font-mono tabular-nums font-bold text-[#F1F4F8]">
+              <div className="text-2xl font-mono tabular-nums font-bold text-[#F3F5F8]">
                 {colorStats.white.score} / {colorStats.white.count} pts
               </div>
               <div className="text-xs font-mono tabular-nums space-x-2">
@@ -1498,7 +1502,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                 <span className="text-[#D4A853] font-bold">{colorStats.white.draws}N</span>
                 <span className="text-rose-400 font-bold">{colorStats.white.losses}D</span>
               </div>
-              <div className="w-full h-1.5 bg-[#131820] rounded-full overflow-hidden flex">
+              <div className="w-full h-1.5 bg-[#171C26] rounded-full overflow-hidden flex">
                 <div
                   style={{ width: `${colorStats.white.winRate}%` }}
                   className="bg-emerald-500 h-full"
@@ -1512,9 +1516,9 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                   className="bg-rose-500 h-full"
                 />
               </div>
-              <div className="pt-2 border-t border-[#232C3A] flex justify-between text-xs font-mono tabular-nums">
-                <span className="text-[#9BA7B8]">
-                  Perf : <strong className="text-[#D4A853]">{colorStats.white.perf || '—'}</strong>
+              <div className="pt-2.5 border-t border-[#202734] flex justify-between text-xs font-mono tabular-nums">
+                <span className="text-[#8F9CB0]">
+                  Perf <strong className="text-[#D4A853]">{colorStats.white.perf || '—'}</strong>
                 </span>
                 <span
                   className={`font-bold ${
@@ -1529,17 +1533,17 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
               </div>
             </div>
 
-            <div className="p-4 bg-[#19202B] border border-[#232C3A] rounded-xl space-y-2.5">
+            <div className="p-5 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-2 text-xs font-bold text-[#F1F4F8]">
-                  <span className="w-3.5 h-3.5 rounded-sm bg-[#0B0E12] border border-[#475569]" />
+                <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#F3F5F8]">
+                  <span className="w-3.5 h-3.5 rounded-sm bg-[#090B0E] border border-[#3B4657]" />
                   Avec les Noirs
                 </span>
-                <span className="text-xs font-mono text-[#9BA7B8]">
+                <span className="text-xs font-mono text-[#8F9CB0]">
                   {colorStats.black.count} p.
                 </span>
               </div>
-              <div className="text-2xl font-mono tabular-nums font-bold text-[#F1F4F8]">
+              <div className="text-2xl font-mono tabular-nums font-bold text-[#F3F5F8]">
                 {colorStats.black.score} / {colorStats.black.count} pts
               </div>
               <div className="text-xs font-mono tabular-nums space-x-2">
@@ -1549,7 +1553,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                 <span className="text-[#D4A853] font-bold">{colorStats.black.draws}N</span>
                 <span className="text-rose-400 font-bold">{colorStats.black.losses}D</span>
               </div>
-              <div className="w-full h-1.5 bg-[#131820] rounded-full overflow-hidden flex">
+              <div className="w-full h-1.5 bg-[#171C26] rounded-full overflow-hidden flex">
                 <div
                   style={{ width: `${colorStats.black.winRate}%` }}
                   className="bg-emerald-500 h-full"
@@ -1563,9 +1567,9 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                   className="bg-rose-500 h-full"
                 />
               </div>
-              <div className="pt-2 border-t border-[#232C3A] flex justify-between text-xs font-mono tabular-nums">
-                <span className="text-[#9BA7B8]">
-                  Perf : <strong className="text-[#D4A853]">{colorStats.black.perf || '—'}</strong>
+              <div className="pt-2.5 border-t border-[#202734] flex justify-between text-xs font-mono tabular-nums">
+                <span className="text-[#8F9CB0]">
+                  Perf <strong className="text-[#D4A853]">{colorStats.black.perf || '—'}</strong>
                 </span>
                 <span
                   className={`font-bold ${
@@ -1583,42 +1587,42 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
         </div>
 
         {/* Simulateur Elo Officiel FIDE */}
-        <div className="lg:col-span-6 bg-[#131820] border border-[#232C3A] rounded-2xl p-6 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="font-display text-base font-bold text-[#F1F4F8] flex items-center gap-2">
+        <div className="lg:col-span-6 bg-[#11151C] border border-[#202734] rounded-2xl overflow-hidden flex flex-col justify-between">
+          <div className="px-5 py-3.5 atelier-header-strip flex items-center justify-between gap-2">
+            <h3 className="font-display text-base font-semibold text-[#F3F5F8] flex items-center gap-2">
               <Calculator className="w-4 h-4 text-[#D4A853]" />
               Simulateur FIDE d’une ronde
             </h3>
-            <span className="text-xs font-mono font-bold text-[#D4A853]">
-              Score espéré : {simExpected}%
+            <span className="text-xs font-mono font-semibold text-[#D4A853]">
+              Espérance {simExpected}%
             </span>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 text-xs">
+          <div className="p-5 grid grid-cols-3 gap-3 text-xs">
             <div>
-              <label className="block font-semibold text-[#CBD5E1] mb-1.5">Mon Elo</label>
+              <label className="block font-medium text-[#CBD5E1] mb-1.5">Mon Elo</label>
               <input
                 type="number"
                 value={simPlayerElo}
                 onChange={(e) => setSimPlayerElo(Number(e.target.value))}
-                className="w-full px-3 py-2 bg-[#19202B] border border-[#2B3647] rounded-xl font-mono font-bold text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
+                className="w-full px-3 py-2 bg-[#090B0E] border border-[#242C3B] rounded-xl font-mono font-bold text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
               />
             </div>
             <div>
-              <label className="block font-semibold text-[#CBD5E1] mb-1.5">Adversaire</label>
+              <label className="block font-medium text-[#CBD5E1] mb-1.5">Adversaire</label>
               <input
                 type="number"
                 value={simOppElo}
                 onChange={(e) => setSimOppElo(Number(e.target.value))}
-                className="w-full px-3 py-2 bg-[#19202B] border border-[#2B3647] rounded-xl font-mono font-bold text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
+                className="w-full px-3 py-2 bg-[#090B0E] border border-[#242C3B] rounded-xl font-mono font-bold text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
               />
             </div>
             <div>
-              <label className="block font-semibold text-[#CBD5E1] mb-1.5">Facteur K</label>
+              <label className="block font-medium text-[#CBD5E1] mb-1.5">Facteur K</label>
               <select
                 value={simKFactor}
                 onChange={(e) => setSimKFactor(Number(e.target.value) as 10 | 20 | 40)}
-                className="w-full px-3 py-2 bg-[#19202B] border border-[#2B3647] rounded-xl font-mono font-bold text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
+                className="w-full px-3 py-2 bg-[#090B0E] border border-[#242C3B] rounded-xl font-mono font-bold text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
               >
                 <option value={40}>K = 40</option>
                 <option value={20}>K = 20</option>
@@ -1627,21 +1631,21 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 pt-1">
-            <div className="p-3.5 bg-[#19202B] border border-emerald-500/30 rounded-xl text-center">
-              <div className="text-[11px] font-semibold text-[#9BA7B8]">Victoire</div>
+          <div className="grid grid-cols-3 divide-x divide-[#202734] border-t border-[#202734] bg-[#0D1016]/60">
+            <div className="py-3.5 px-4 text-center">
+              <div className="text-[11px] font-medium text-[#8F9CB0]">Victoire</div>
               <div className="text-lg font-mono tabular-nums font-bold text-emerald-400 mt-0.5">
                 +{simWinDelta.toFixed(1)}
               </div>
             </div>
-            <div className="p-3.5 bg-[#19202B] border border-[#D4A853]/30 rounded-xl text-center">
-              <div className="text-[11px] font-semibold text-[#9BA7B8]">Nulle</div>
+            <div className="py-3.5 px-4 text-center">
+              <div className="text-[11px] font-medium text-[#8F9CB0]">Nulle</div>
               <div className="text-lg font-mono tabular-nums font-bold text-[#D4A853] mt-0.5">
                 {simDrawDelta >= 0 ? `+${simDrawDelta.toFixed(1)}` : simDrawDelta.toFixed(1)}
               </div>
             </div>
-            <div className="p-3.5 bg-[#19202B] border border-rose-500/30 rounded-xl text-center">
-              <div className="text-[11px] font-semibold text-[#9BA7B8]">Défaite</div>
+            <div className="py-3.5 px-4 text-center">
+              <div className="text-[11px] font-medium text-[#8F9CB0]">Défaite</div>
               <div className="text-lg font-mono tabular-nums font-bold text-rose-400 mt-0.5">
                 {simLossDelta.toFixed(1)}
               </div>
@@ -1652,14 +1656,14 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
 
       {/* 4. Statistiques par Ouverture */}
       {openingStats.length > 0 && (
-        <div className="bg-[#131820] border border-[#232C3A] rounded-2xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[#232C3A] bg-[#0F131A]">
-            <h3 className="font-display text-sm font-bold text-[#F1F4F8]">
+        <div className="bg-[#11151C] border border-[#202734] rounded-2xl overflow-hidden">
+          <div className="px-5 py-3.5 atelier-header-strip">
+            <h3 className="font-display text-base font-semibold text-[#F3F5F8]">
               Ouvertures les plus jouées ({openingStats.length})
             </h3>
           </div>
           {/* Ouvertures mobile (< 768px) */}
-          <div className="md:hidden divide-y divide-[#232C3A] text-xs">
+          <div className="md:hidden divide-y divide-[#202734] text-xs">
             {openingStats.map((op) => {
               const wPct = op.count > 0 ? Math.round((op.wins / op.count) * 100) : 0;
               const dPct = op.count > 0 ? Math.round((op.draws / op.count) * 100) : 0;
@@ -1671,7 +1675,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                       <span className="font-mono font-bold text-[#D4A853] mr-2">
                         {op.eco}
                       </span>
-                      <span className="font-semibold text-[#F1F4F8]">
+                      <span className="font-semibold text-[#F3F5F8]">
                         {op.name}
                       </span>
                     </div>
@@ -1695,7 +1699,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                       <span className="text-rose-400 font-bold">{op.losses}D</span>
                     </div>
                   </div>
-                  <div className="w-full h-1.5 bg-[#19202B] rounded-full overflow-hidden flex">
+                  <div className="w-full h-1.5 bg-[#171C26] rounded-full overflow-hidden flex">
                     <div style={{ width: `${wPct}%` }} className="bg-emerald-500 h-full" />
                     <div style={{ width: `${dPct}%` }} className="bg-[#D4A853] h-full" />
                     <div style={{ width: `${lPct}%` }} className="bg-rose-500 h-full" />
@@ -1709,7 +1713,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#232C3A] bg-[#0F131A] text-[11px] font-mono uppercase tracking-wider text-[#6C788B]">
+                <tr className="border-b border-[#202734] bg-[#0D1016] text-xs font-medium text-[#8F9CB0]">
                   <th className="py-3 px-4">ECO</th>
                   <th className="py-3 px-4">Ouverture</th>
                   <th className="py-3 px-4 text-center">Parties</th>
@@ -1717,18 +1721,18 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                   <th className="py-3 px-4 text-right">Elo Gagné</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#232C3A] text-xs">
+              <tbody className="divide-y divide-[#202734] text-xs">
                 {openingStats.map((op) => {
                   const wPct = op.count > 0 ? Math.round((op.wins / op.count) * 100) : 0;
                   const dPct = op.count > 0 ? Math.round((op.draws / op.count) * 100) : 0;
                   const lPct = op.count > 0 ? Math.max(0, 100 - wPct - dPct) : 0;
                   return (
-                    <tr key={`${op.eco}_${op.name}`} className="hover:bg-[#19202B]">
+                    <tr key={`${op.eco}_${op.name}`} className="hover:bg-[#171C26]">
                       <td className="py-3 px-4 font-mono font-bold text-[#D4A853]">
                         {op.eco}
                       </td>
-                      <td className="py-3 px-4 font-semibold text-[#F1F4F8]">{op.name}</td>
-                      <td className="py-3 px-4 text-center font-mono tabular-nums font-bold text-[#F1F4F8]">
+                      <td className="py-3 px-4 font-semibold text-[#F3F5F8]">{op.name}</td>
+                      <td className="py-3 px-4 text-center font-mono tabular-nums font-bold text-[#F3F5F8]">
                         {op.count}
                       </td>
                       <td className="py-3 px-4 text-center font-mono tabular-nums">
@@ -1737,7 +1741,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                           <span className="text-[#D4A853] font-bold">{op.draws}N</span> ·{' '}
                           <span className="text-rose-400 font-bold">{op.losses}D</span>
                         </div>
-                        <div className="w-28 mx-auto h-1.5 bg-[#19202B] rounded-full overflow-hidden flex mt-1">
+                        <div className="w-28 mx-auto h-1.5 bg-[#171C26] rounded-full overflow-hidden flex mt-1">
                           <div style={{ width: `${wPct}%` }} className="bg-emerald-500 h-full" />
                           <div style={{ width: `${dPct}%` }} className="bg-[#D4A853] h-full" />
                           <div style={{ width: `${lPct}%` }} className="bg-rose-500 h-full" />
@@ -1764,17 +1768,17 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
       {/* 5. TABLEAU PRATIQUE D'ÉDITION DES DONNÉES DU MOIS & ÉCARTS MANUELS (Protégé par A2F) */}
       <div
         ref={editorSectionRef}
-        className="bg-[#131820] border border-[#232C3A] rounded-2xl overflow-hidden"
+        className="bg-[#11151C] border border-[#202734] rounded-2xl overflow-hidden"
       >
-        <div className="px-4 sm:px-5 py-4 border-b border-[#232C3A] bg-[#0F131A] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="px-4 sm:px-5 py-4 atelier-header-strip flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="font-display text-sm sm:text-base font-bold text-[#F1F4F8] flex items-center gap-2">
+            <h3 className="font-display text-base font-semibold text-[#F3F5F8] flex items-center gap-2">
               <Table2 className="w-4 h-4 text-emerald-400" />
               <span>
                 Tableau d’édition des données du mois ({sortedRatings.length})
               </span>
             </h3>
-            <p className="text-xs text-[#9BA7B8] mt-0.5">
+            <p className="text-xs text-[#8F9CB0] mt-0.5">
               Modifiez directement vos Elos et vos écarts manuels (Classique,
               Rapide, Blitz). Chaque enregistrement est protégé par Microsoft
               Authenticator (A2F).
@@ -1786,10 +1790,10 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
               type="button"
               onClick={toggleBulkEditMode}
               disabled={sortedRatings.length === 0}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer disabled:opacity-50 ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer disabled:opacity-50 ${
                 isBulkEditMode
                   ? 'bg-[#D4A853]/15 border-[#D4A853]/40 text-[#D4A853]'
-                  : 'bg-[#19202B] hover:bg-[#232C3A] border-[#2B3647] text-[#F1F4F8]'
+                  : 'bg-[#171C26] hover:bg-[#1D2431] border-[#242C3B] text-[#F3F5F8]'
               }`}
             >
               {isBulkEditMode ? (
@@ -1808,7 +1812,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
             <button
               type="button"
               onClick={() => openAddMonthModal()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#06130E] text-xs font-bold transition-colors cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Nouveau mois (A2F)</span>
@@ -1818,7 +1822,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
 
         {/* Barre d'action globale en mode édition tableau */}
         {isBulkEditMode && (
-          <div className="px-4 sm:px-5 py-3 bg-[#19202B] border-b border-[#2B3647] flex flex-wrap items-center justify-between gap-3">
+          <div className="px-4 sm:px-5 py-3 bg-[#171C26] border-b border-[#202734] flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs text-[#CBD5E1] flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
               <span>
@@ -1833,7 +1837,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
               <button
                 type="button"
                 onClick={toggleBulkEditMode}
-                className="px-3 py-1.5 rounded-lg bg-[#131820] border border-[#2B3647] text-xs font-semibold text-[#CBD5E1] hover:text-white cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-[#090B0E] border border-[#242C3B] text-xs font-semibold text-[#CBD5E1] hover:text-white cursor-pointer"
               >
                 Annuler
               </button>
@@ -1841,7 +1845,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                 type="button"
                 disabled={changedBulkRecords.length === 0}
                 onClick={requestBulkSaveWith2fa}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-[#131820] disabled:text-[#6C788B] disabled:border disabled:border-[#232C3A] text-white text-xs font-bold transition-colors cursor-pointer disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-[#0D1016] disabled:text-[#697588] disabled:border disabled:border-[#202734] text-white text-xs font-bold transition-colors cursor-pointer disabled:cursor-not-allowed"
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>
@@ -1853,14 +1857,14 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
         )}
 
         {sortedRatings.length === 0 ? (
-          <div className="p-8 text-center text-xs text-[#6C788B]">
+          <div className="p-8 text-center text-xs text-[#697588]">
             Aucun mois enregistré. Cliquez sur « Nouveau mois (A2F) » pour
             démarrer votre tableau mensuel.
           </div>
         ) : (
           <>
             {/* VUE MOBILE : Cartes mensuelles avec édition en ligne (< 1024px) */}
-            <div className="lg:hidden divide-y divide-[#232C3A] text-xs">
+            <div className="lg:hidden divide-y divide-[#202734] text-xs">
               {sortedRatings.map((r) => {
                 const isEditing = isBulkEditMode || editingRowId === r.id;
                 const draft = draftsById[r.id];
@@ -1869,7 +1873,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                   return (
                     <div
                       key={r.id}
-                      className="p-4 space-y-3 bg-[#19202B]/70 border-l-2 border-emerald-500"
+                      className="p-4 space-y-3 bg-[#171C26]/90 ring-1 ring-inset ring-[#D4A853]/35"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <input
@@ -1878,14 +1882,14 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                           onChange={(e) =>
                             updateRowDraft(r.id, { period: e.target.value })
                           }
-                          className="px-2.5 py-1.5 bg-[#131820] border border-[#2B3647] rounded-lg font-mono font-bold text-[#F1F4F8]"
+                          className="px-2.5 py-1.5 bg-[#090B0E] border border-[#242C3B] rounded-lg font-mono font-bold text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
                         />
                         {!isBulkEditMode && (
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
                               onClick={cancelRowEdit}
-                              className="px-2.5 py-1.5 rounded-lg bg-[#131820] border border-[#2B3647] text-[#CBD5E1] font-semibold cursor-pointer"
+                              className="px-2.5 py-1.5 rounded-lg bg-[#090B0E] border border-[#242C3B] text-[#CBD5E1] font-semibold cursor-pointer"
                             >
                               Annuler
                             </button>
@@ -1934,7 +1938,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                           return (
                             <div
                               key={cad.label}
-                              className="p-2.5 rounded-xl bg-[#131820] border border-[#263142] space-y-2"
+                              className="p-2.5 rounded-xl bg-[#0D1016] border border-[#202734] space-y-2"
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <span className={`font-bold ${cad.color}`}>
@@ -1949,14 +1953,14 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                                         [cad.playedKey]: e.target.checked,
                                       })
                                     }
-                                    className="rounded border-[#323E52] bg-[#19202B] text-emerald-500"
+                                    className="rounded border-[#242C3B] bg-[#090B0E] text-[#D4A853]"
                                   />
                                   <span>Joué</span>
                                 </label>
                               </div>
                               <div className="grid grid-cols-3 gap-1.5 font-mono">
                                 <div>
-                                  <div className="text-[10px] font-sans text-[#6C788B]">
+                                  <div className="text-[10px] font-sans text-[#697588]">
                                     Elo
                                   </div>
                                   <input
@@ -1967,11 +1971,11 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                                         [cad.eloKey]: e.target.value,
                                       })
                                     }
-                                    className="w-full px-2 py-1 bg-[#19202B] border border-[#2B3647] rounded-lg text-[#F1F4F8] font-bold"
+                                    className="w-full px-2 py-1 bg-[#090B0E] border border-[#242C3B] rounded-lg text-[#F3F5F8] font-bold focus:outline-none focus:border-[#D4A853]"
                                   />
                                 </div>
                                 <div>
-                                  <div className="text-[10px] font-sans text-[#6C788B]">
+                                  <div className="text-[10px] font-sans text-[#697588]">
                                     Écart
                                   </div>
                                   <input
@@ -1984,11 +1988,11 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                                         [cad.deltaKey]: e.target.value,
                                       })
                                     }
-                                    className="w-full px-2 py-1 bg-[#19202B] border border-[#2B3647] rounded-lg text-[#F1F4F8] font-bold disabled:opacity-40"
+                                    className="w-full px-2 py-1 bg-[#090B0E] border border-[#242C3B] rounded-lg text-[#F3F5F8] font-bold disabled:opacity-40 focus:outline-none focus:border-[#D4A853]"
                                   />
                                 </div>
                                 <div>
-                                  <div className="text-[10px] font-sans text-[#6C788B]">
+                                  <div className="text-[10px] font-sans text-[#697588]">
                                     Parties
                                   </div>
                                   <input
@@ -2001,7 +2005,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                                         [cad.gamesKey]: e.target.value,
                                       })
                                     }
-                                    className="w-full px-2 py-1 bg-[#19202B] border border-[#2B3647] rounded-lg text-[#CBD5E1] disabled:opacity-40"
+                                    className="w-full px-2 py-1 bg-[#090B0E] border border-[#242C3B] rounded-lg text-[#CBD5E1] disabled:opacity-40 focus:outline-none focus:border-[#D4A853]"
                                   />
                                 </div>
                               </div>
@@ -2017,7 +2021,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                           updateRowDraft(r.id, { notes: e.target.value })
                         }
                         placeholder="Note du mois..."
-                        className="w-full px-3 py-2 bg-[#131820] border border-[#2B3647] rounded-xl text-[#F1F4F8] placeholder:text-[#6C788B]"
+                        className="w-full px-3 py-2 bg-[#090B0E] border border-[#242C3B] rounded-xl text-[#F3F5F8] placeholder:text-[#697588] focus:outline-none focus:border-[#D4A853]"
                       />
                     </div>
                   );
@@ -2033,7 +2037,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                 return (
                   <div key={r.id} className="p-4 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <div className="font-semibold text-sm text-[#F1F4F8]">
+                      <div className="font-semibold text-sm text-[#F3F5F8]">
                         {formatPeriodLabel(r.period)}
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
@@ -2043,7 +2047,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                           size="xs"
                           onClick={() => startRowEdit(r)}
                         >
-                          <Edit3 className="w-3.5 h-3.5 text-emerald-400" />
+                          <Edit3 className="w-3.5 h-3.5 text-[#D4A853]" />
                         </IconButton>
                         <IconButton
                           label="Supprimer ce relevé (A2F)"
@@ -2057,8 +2061,8 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                     </div>
 
                     <div className="grid grid-cols-3 gap-2 font-mono text-center">
-                      <div className="py-1.5 px-2 rounded-lg bg-[#19202B] border border-[#232C3A]">
-                        <div className="text-[10px] font-sans text-[#6C788B]">
+                      <div className="py-1.5 px-2 rounded-lg bg-[#0D1016] border border-[#202734]">
+                        <div className="text-[10px] font-sans text-[#697588]">
                           Classique
                         </div>
                         <div className="font-bold text-emerald-400 mt-0.5">
@@ -2067,7 +2071,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                         <div
                           className={`text-[10px] font-bold mt-0.5 ${
                             !stdPlayed
-                              ? 'text-[#6C788B]'
+                              ? 'text-[#697588]'
                               : stdDelta > 0
                               ? 'text-emerald-300'
                               : stdDelta < 0
@@ -2082,8 +2086,8 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                             : stdDelta}
                         </div>
                       </div>
-                      <div className="py-1.5 px-2 rounded-lg bg-[#19202B] border border-[#232C3A]">
-                        <div className="text-[10px] font-sans text-[#6C788B]">
+                      <div className="py-1.5 px-2 rounded-lg bg-[#0D1016] border border-[#202734]">
+                        <div className="text-[10px] font-sans text-[#697588]">
                           Rapide
                         </div>
                         <div className="font-bold text-[#D4A853] mt-0.5">
@@ -2092,7 +2096,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                         <div
                           className={`text-[10px] font-bold mt-0.5 ${
                             !rapPlayed
-                              ? 'text-[#6C788B]'
+                              ? 'text-[#697588]'
                               : rapDelta > 0
                               ? 'text-emerald-300'
                               : rapDelta < 0
@@ -2107,8 +2111,8 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                             : rapDelta}
                         </div>
                       </div>
-                      <div className="py-1.5 px-2 rounded-lg bg-[#19202B] border border-[#232C3A]">
-                        <div className="text-[10px] font-sans text-[#6C788B]">
+                      <div className="py-1.5 px-2 rounded-lg bg-[#0D1016] border border-[#202734]">
+                        <div className="text-[10px] font-sans text-[#697588]">
                           Blitz
                         </div>
                         <div className="font-bold text-sky-400 mt-0.5">
@@ -2117,7 +2121,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                         <div
                           className={`text-[10px] font-bold mt-0.5 ${
                             !blzPlayed
-                              ? 'text-[#6C788B]'
+                              ? 'text-[#697588]'
                               : blzDelta > 0
                               ? 'text-emerald-300'
                               : blzDelta < 0
@@ -2146,26 +2150,26 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
             <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[#232C3A] bg-[#0F131A] text-[11px] font-mono uppercase tracking-wider text-[#6C788B]">
+                  <tr className="border-b border-[#202734] bg-[#0D1016] text-xs font-medium text-[#8F9CB0]">
                     <th className="py-3 px-4">Mois</th>
-                    <th className="py-3 px-3 text-emerald-400 border-l border-[#232C3A]">
+                    <th className="py-3 px-3 text-emerald-400 border-l border-[#202734]">
                       Classique (Elo · Écart)
                     </th>
-                    <th className="py-3 px-3 text-[#D4A853] border-l border-[#232C3A]">
+                    <th className="py-3 px-3 text-[#D4A853] border-l border-[#202734]">
                       Rapide (Elo · Écart)
                     </th>
-                    <th className="py-3 px-3 text-sky-400 border-l border-[#232C3A]">
+                    <th className="py-3 px-3 text-sky-400 border-l border-[#202734]">
                       Blitz (Elo · Écart)
                     </th>
-                    <th className="py-3 px-3 border-l border-[#232C3A]">
+                    <th className="py-3 px-3 border-l border-[#202734]">
                       Notes
                     </th>
-                    <th className="py-3 px-4 text-right border-l border-[#232C3A]">
+                    <th className="py-3 px-4 text-right border-l border-[#202734]">
                       Actions
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#232C3A] text-xs">
+                <tbody className="divide-y divide-[#202734] text-xs">
                   {sortedRatings.map((r) => {
                     const isEditing = isBulkEditMode || editingRowId === r.id;
                     const draft = draftsById[r.id];
@@ -2174,7 +2178,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                       return (
                         <tr
                           key={r.id}
-                          className="bg-[#19202B]/70 border-l-2 border-emerald-500"
+                          className="bg-[#171C26]/90 ring-1 ring-inset ring-[#D4A853]/35"
                         >
                           <td className="py-3 px-4 align-top">
                             <input
@@ -2183,7 +2187,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                               onChange={(e) =>
                                 updateRowDraft(r.id, { period: e.target.value })
                               }
-                              className="w-36 px-2.5 py-1.5 bg-[#131820] border border-[#2B3647] rounded-lg font-mono font-bold text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
+                              className="w-36 px-2.5 py-1.5 bg-[#090B0E] border border-[#242C3B] rounded-lg font-mono font-bold text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
                             />
                           </td>
 
@@ -2194,7 +2198,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                                 playedKey: 'standardPlayed' as const,
                                 deltaKey: 'standardDelta' as const,
                                 gamesKey: 'standardGamesCount' as const,
-                                accent: 'focus:border-emerald-500',
+                                accent: 'focus:border-[#D4A853]',
                               },
                               {
                                 eloKey: 'rapidElo' as const,
@@ -2208,7 +2212,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                                 playedKey: 'blitzPlayed' as const,
                                 deltaKey: 'blitzDelta' as const,
                                 gamesKey: 'blitzGamesCount' as const,
-                                accent: 'focus:border-sky-400',
+                                accent: 'focus:border-[#D4A853]',
                               },
                             ]
                           ).map((cad, idx) => {
@@ -2216,7 +2220,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                             return (
                               <td
                                 key={idx}
-                                className="py-2.5 px-3 border-l border-[#232C3A] align-top"
+                                className="py-2.5 px-3 border-l border-[#202734] align-top"
                               >
                                 <div className="space-y-1.5 min-w-[180px]">
                                   <div className="flex items-center gap-1.5 font-mono">
@@ -2229,7 +2233,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                                           [cad.eloKey]: e.target.value,
                                         })
                                       }
-                                      className={`w-20 px-2 py-1 bg-[#131820] border border-[#2B3647] rounded-lg font-bold text-[#F1F4F8] focus:outline-none ${cad.accent}`}
+                                      className={`w-20 px-2 py-1 bg-[#090B0E] border border-[#242C3B] rounded-lg font-bold text-[#F3F5F8] focus:outline-none ${cad.accent}`}
                                     />
                                     <input
                                       type="number"
@@ -2243,7 +2247,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                                         })
                                       }
                                       placeholder="Écart"
-                                      className={`w-20 px-2 py-1 bg-[#131820] border border-[#2B3647] rounded-lg font-bold text-[#F1F4F8] disabled:opacity-40 focus:outline-none ${cad.accent}`}
+                                      className={`w-20 px-2 py-1 bg-[#090B0E] border border-[#242C3B] rounded-lg font-bold text-[#F3F5F8] disabled:opacity-40 focus:outline-none ${cad.accent}`}
                                     />
                                     <input
                                       type="number"
@@ -2257,7 +2261,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                                         })
                                       }
                                       placeholder="P."
-                                      className="w-14 px-1.5 py-1 bg-[#131820] border border-[#2B3647] rounded-lg text-[#CBD5E1] disabled:opacity-40 focus:outline-none"
+                                      className="w-14 px-1.5 py-1 bg-[#090B0E] border border-[#242C3B] rounded-lg text-[#CBD5E1] disabled:opacity-40 focus:outline-none focus:border-[#D4A853]"
                                     />
                                   </div>
                                   <label className="inline-flex items-center gap-1.5 text-[11px] text-[#9BA7B8] cursor-pointer select-none">
@@ -2269,7 +2273,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                                           [cad.playedKey]: e.target.checked,
                                         })
                                       }
-                                      className="rounded border-[#323E52] bg-[#131820] text-emerald-500"
+                                      className="rounded border-[#242C3B] bg-[#090B0E] text-[#D4A853]"
                                     />
                                     <span>
                                       {played
@@ -2282,7 +2286,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                             );
                           })}
 
-                          <td className="py-2.5 px-3 border-l border-[#232C3A] align-top">
+                          <td className="py-2.5 px-3 border-l border-[#202734] align-top">
                             <input
                               type="text"
                               value={draft.notes}
@@ -2290,11 +2294,11 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                                 updateRowDraft(r.id, { notes: e.target.value })
                               }
                               placeholder="Note..."
-                              className="w-full min-w-[150px] px-2.5 py-1.5 bg-[#131820] border border-[#2B3647] rounded-lg text-[#F1F4F8] placeholder:text-[#6C788B] focus:outline-none focus:border-emerald-500"
+                              className="w-full min-w-[150px] px-2.5 py-1.5 bg-[#090B0E] border border-[#242C3B] rounded-lg text-[#F3F5F8] placeholder:text-[#697588] focus:outline-none focus:border-[#D4A853]"
                             />
                           </td>
 
-                          <td className="py-2.5 px-4 border-l border-[#232C3A] text-right whitespace-nowrap align-top">
+                          <td className="py-2.5 px-4 border-l border-[#202734] text-right whitespace-nowrap align-top">
                             {isBulkEditMode ? (
                               <IconButton
                                 label="Supprimer ce mois (A2F)"
@@ -2337,12 +2341,12 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                     const blzDelta = getCadenceDelta(r, 'Blitz');
 
                     return (
-                      <tr key={r.id} className="hover:bg-[#19202B]">
-                        <td className="py-3 px-4 font-semibold text-[#F1F4F8] whitespace-nowrap">
+                      <tr key={r.id} className="hover:bg-[#171C26]">
+                        <td className="py-3 px-4 font-semibold text-[#F3F5F8] whitespace-nowrap">
                           {formatPeriodLabel(r.period)}
                         </td>
 
-                        <td className="py-3 px-3 border-l border-[#232C3A]/70 font-mono tabular-nums whitespace-nowrap">
+                        <td className="py-3 px-3 border-l border-[#202734]/70 font-mono tabular-nums whitespace-nowrap">
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-bold text-emerald-400">
                               {r.standardElo}
@@ -2363,14 +2367,14 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                                   : ''}
                               </span>
                             ) : (
-                              <span className="text-[11px] text-[#6C788B]">
+                              <span className="text-[11px] text-[#697588]">
                                 Aucune
                               </span>
                             )}
                           </div>
                         </td>
 
-                        <td className="py-3 px-3 border-l border-[#232C3A]/70 font-mono tabular-nums whitespace-nowrap">
+                        <td className="py-3 px-3 border-l border-[#202734]/70 font-mono tabular-nums whitespace-nowrap">
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-bold text-[#D4A853]">
                               {r.rapidElo}
@@ -2391,14 +2395,14 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                                   : ''}
                               </span>
                             ) : (
-                              <span className="text-[11px] text-[#6C788B]">
+                              <span className="text-[11px] text-[#697588]">
                                 Aucune
                               </span>
                             )}
                           </div>
                         </td>
 
-                        <td className="py-3 px-3 border-l border-[#232C3A]/70 font-mono tabular-nums whitespace-nowrap">
+                        <td className="py-3 px-3 border-l border-[#202734]/70 font-mono tabular-nums whitespace-nowrap">
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-bold text-sky-400">
                               {r.blitzElo}
@@ -2419,18 +2423,18 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                                   : ''}
                               </span>
                             ) : (
-                              <span className="text-[11px] text-[#6C788B]">
+                              <span className="text-[11px] text-[#697588]">
                                 Aucune
                               </span>
                             )}
                           </div>
                         </td>
 
-                        <td className="py-3 px-3 border-l border-[#232C3A]/70 text-[#9BA7B8] max-w-[220px] truncate">
+                        <td className="py-3 px-3 border-l border-[#202734]/70 text-[#9BA7B8] max-w-[220px] truncate">
                           {r.notes || '—'}
                         </td>
 
-                        <td className="py-3 px-4 border-l border-[#232C3A]/70 text-right whitespace-nowrap">
+                        <td className="py-3 px-4 border-l border-[#202734]/70 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1">
                             <IconButton
                               label="Modifier ce mois sur place"
@@ -2438,7 +2442,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                               size="xs"
                               onClick={() => startRowEdit(r)}
                             >
-                              <Edit3 className="w-3.5 h-3.5 text-emerald-400" />
+                              <Edit3 className="w-3.5 h-3.5 text-[#D4A853]" />
                             </IconButton>
                             <IconButton
                               label="Supprimer ce relevé (A2F)"
@@ -2463,12 +2467,12 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
       {/* MODALE : AJOUTER UN NOUVEAU MOIS */}
       {isAddMonthOpen && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-xs p-0 sm:p-4 overflow-y-auto">
-          <div className="bg-[#131820] border border-[#232C3A] rounded-t-3xl sm:rounded-2xl max-w-2xl w-full p-4 sm:p-6 space-y-5 max-h-[92dvh] overflow-y-auto pb-safe">
-            <div className="w-10 h-1 rounded-full bg-[#323E52] mx-auto sm:hidden" />
+          <div className="liquid-glass-sheet bg-[#11151C]/95 rounded-t-3xl sm:rounded-2xl max-w-2xl w-full p-4 sm:p-6 space-y-5 max-h-[92dvh] overflow-y-auto pb-safe">
+            <div className="w-10 h-1 rounded-full bg-[#2B3343] mx-auto sm:hidden" />
 
-            <div className="flex items-center justify-between border-b border-[#232C3A] pb-3">
+            <div className="flex items-center justify-between border-b border-[#202734] pb-3">
               <div>
-                <h3 className="text-base sm:text-lg font-bold text-[#F1F4F8] font-display">
+                <h3 className="text-base sm:text-lg font-bold text-[#F3F5F8] font-display">
                   Nouvelles données du mois (Protégé A2F)
                 </h3>
                 <p className="text-xs text-[#9BA7B8]">
@@ -2505,7 +2509,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                         period: e.target.value,
                       }))
                     }
-                    className="w-full px-3 py-2 bg-[#19202B] border border-[#2B3647] rounded-xl font-mono text-[#F1F4F8] focus:outline-none focus:border-emerald-500"
+                    className="w-full px-3 py-2 bg-[#090B0E] border border-[#242C3B] rounded-xl font-mono text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
                   />
                 </div>
                 <div>
@@ -2522,7 +2526,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                       }))
                     }
                     placeholder="Ex: Liste FIDE Novembre"
-                    className="w-full px-3 py-2 bg-[#19202B] border border-[#2B3647] rounded-xl text-[#F1F4F8] placeholder:text-[#6C788B] focus:outline-none focus:border-emerald-500"
+                    className="w-full px-3 py-2 bg-[#090B0E] border border-[#242C3B] rounded-xl text-[#F3F5F8] placeholder:text-[#697588] focus:outline-none focus:border-[#D4A853]"
                   />
                 </div>
               </div>
@@ -2563,7 +2567,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                   return (
                     <div
                       key={cad.label}
-                      className={`p-3.5 bg-[#19202B] border ${cad.border} rounded-xl space-y-2.5`}
+                      className={`p-3.5 bg-[#0D1016] border ${cad.border} rounded-xl space-y-2.5`}
                     >
                       <div className="flex items-center justify-between">
                         <span className={`font-bold ${cad.color}`}>
@@ -2579,7 +2583,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                                 [cad.playedKey]: e.target.checked,
                               }))
                             }
-                            className="rounded border-[#323E52] bg-[#131820] text-emerald-500"
+                            className="rounded border-[#242C3B] bg-[#090B0E] text-[#D4A853]"
                           />
                           <span>Joué</span>
                         </label>
@@ -2599,7 +2603,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                               [cad.eloKey]: e.target.value,
                             }))
                           }
-                          className="w-full px-2.5 py-1.5 bg-[#131820] border border-[#2B3647] rounded-lg font-mono font-bold text-[#F1F4F8]"
+                          className="w-full px-2.5 py-1.5 bg-[#090B0E] border border-[#242C3B] rounded-lg font-mono font-bold text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
                         />
                       </div>
 
@@ -2619,7 +2623,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                                 [cad.deltaKey]: e.target.value,
                               }))
                             }
-                            className="w-full px-2.5 py-1.5 bg-[#131820] border border-[#2B3647] rounded-lg font-mono font-bold text-[#F1F4F8] disabled:opacity-40"
+                            className="w-full px-2.5 py-1.5 bg-[#090B0E] border border-[#242C3B] rounded-lg font-mono font-bold text-[#F3F5F8] disabled:opacity-40 focus:outline-none focus:border-[#D4A853]"
                           />
                         </div>
                         <div>
@@ -2637,7 +2641,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                                 [cad.gamesKey]: e.target.value,
                               }))
                             }
-                            className="w-full px-2.5 py-1.5 bg-[#131820] border border-[#2B3647] rounded-lg font-mono text-[#CBD5E1] disabled:opacity-40"
+                            className="w-full px-2.5 py-1.5 bg-[#090B0E] border border-[#242C3B] rounded-lg font-mono text-[#CBD5E1] disabled:opacity-40 focus:outline-none focus:border-[#D4A853]"
                           />
                         </div>
                       </div>
@@ -2646,11 +2650,11 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
                 })}
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#232C3A]">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#202734]">
                 <button
                   type="button"
                   onClick={() => setIsAddMonthOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-[#19202B] border border-[#2B3647] text-xs font-semibold text-[#CBD5E1] cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-[#171C26] border border-[#242C3B] text-xs font-semibold text-[#CBD5E1] cursor-pointer"
                 >
                   Annuler
                 </button>
