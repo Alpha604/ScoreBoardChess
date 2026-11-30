@@ -1,29 +1,22 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  ArrowLeft,
-  ArrowRight,
   Check,
-  ClipboardPaste,
   Copy,
+  Download,
   Edit3,
   ExternalLink,
   FileText,
-  HelpCircle,
   Info,
   Plus,
   RotateCcw,
   Search,
-  Sparkles,
   Swords,
   Trash2,
-  Trophy,
-  Unlink,
   UserCheck,
   X,
 } from 'lucide-react';
 import {
   FideGame,
-  FideTitle,
   OpponentPlayer,
   PlayerColor,
   PlayerProfile,
@@ -32,29 +25,23 @@ import {
   TwoFactorAuthConfig,
 } from '../types/fide';
 import {
-  calculateFideEloChange,
-  calculateFideExpectedScore,
   calculateFidePerformanceRating,
-  ECO_OPENINGS_CATALOG,
   formatPeriodLabel,
   getFidePublicationPeriodFromDate,
-  getResultFromPlayerScore,
+  getTerminationLabelFr,
 } from '../utils/fideMath';
 import {
   formatEloDisplay,
   formatPlayerNameLastFirst,
   FREE_GAME_TOURNAMENT_ID,
   FREE_GAME_TOURNAMENT_NAME,
-  getOpponentEloForCadence,
-  hasQuestionMarkInName,
-  isOpponentEloUnknownForCadence,
-  sortOpponentsAlphabetically,
   stripQuestionMarkFromName,
 } from '../utils/fideValidation';
-import { POPULAR_FEDERATIONS } from '../utils/federationFlags';
+import { exportGamesToCsv, exportGamesToPgnBundle } from '../utils/pgnParser';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 import { FederationFlag } from './FederationFlag';
 import { IconButton } from './IconButton';
+import { SmartGameEntryModal } from './SmartGameEntryModal';
 import { TwoFactorChallengeModal } from './TwoFactorChallengeModal';
 
 interface GamesSectionProps {
@@ -81,18 +68,6 @@ interface GamesSectionProps {
   ) => Promise<void>;
 }
 
-const FIDE_TITLES: FideTitle[] = [
-  'None',
-  'CM',
-  'FM',
-  'IM',
-  'GM',
-  'WCM',
-  'WFM',
-  'WIM',
-  'WGM',
-];
-
 export const GamesSection: React.FC<GamesSectionProps> = ({
   games,
   tournaments,
@@ -111,217 +86,20 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
   onUpdateTwoFactorAuth,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [cadenceFilter, setCadenceFilter] = useState<'ALL' | TimeControlCategory>('ALL');
+  const [colorFilter, setColorFilter] = useState<'ALL' | PlayerColor>('ALL');
+  const [resultFilter, setResultFilter] = useState<'ALL' | '1' | '0.5' | '0'>('ALL');
+
   const [copiedPgnId, setCopiedPgnId] = useState<string | null>(null);
   const [gameToDelete, setGameToDelete] = useState<FideGame | null>(null);
-  const [stepError, setStepError] = useState<string | null>(null);
 
-  // Modal d'ajout/édition de partie
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingGameId, setEditingGameId] = useState<string | undefined>(
-    undefined
+  const [isEntryModalOpen, setIsEntryModalOpen] = useState(false);
+  const [editingGame, setEditingGame] = useState<FideGame | null>(null);
+
+  const chronologicallySortedTournaments = useMemo(
+    () => [...tournaments].sort((a, b) => b.startDate.localeCompare(a.startDate)),
+    [tournaments]
   );
-  const [tournamentId, setTournamentId] = useState(
-    selectedTournamentFilter ||
-      (isFriendlyMode
-        ? FREE_GAME_TOURNAMENT_ID
-        : tournaments[0]?.id || FREE_GAME_TOURNAMENT_ID)
-  );
-  const [timeControl, setTimeControl] =
-    useState<TimeControlCategory>('Standard');
-  const [round, setRound] = useState(1);
-  const [datePlayed, setDatePlayed] = useState(
-    new Date().toISOString().slice(0, 10)
-  );
-  const [playerColor, setPlayerColor] = useState<PlayerColor>('White');
-  const [playerElo, setPlayerElo] = useState(profile?.standardElo || 1800);
-  const [opponentId, setOpponentId] = useState('');
-  const [opponentName, setOpponentName] = useState('');
-  const [opponentNameUncertain, setOpponentNameUncertain] = useState(false);
-  const [opponentFideId, setOpponentFideId] = useState('');
-  const [opponentFfeId, setOpponentFfeId] = useState('');
-  const [opponentTitle, setOpponentTitle] = useState<FideTitle>('None');
-  const [opponentElo, setOpponentElo] = useState(1600);
-  const [opponentEloUnknown, setOpponentEloUnknown] = useState(false);
-  const [opponentFederation, setOpponentFederation] = useState('FRA');
-  // Score toujours par rapport à moi : 1 = Victoire, 0.5 = Nulle, 0 = Défaite
-  const [myScore, setMyScore] = useState<0 | 0.5 | 1>(1);
-  const [kFactorUsed, setKFactorUsed] = useState<10 | 20 | 40>(
-    profile?.kFactor || 20
-  );
-  const [ecoCode, setEcoCode] = useState('');
-  const [openingName, setOpeningName] = useState('');
-  const [pgn, setPgn] = useState('');
-  const [chessComUrl, setChessComUrl] = useState('');
-  const [keyMomentNote, setKeyMomentNote] = useState('');
-  const [modalStep, setModalStep] = useState<1 | 2 | 3 | 4>(1);
-  const [canConfirmSave, setCanConfirmSave] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  useEffect(() => {
-    if (modalStep === 4) {
-      setCanConfirmSave(false);
-      const timer = setTimeout(() => {
-        setCanConfirmSave(true);
-      }, 350);
-      return () => clearTimeout(timer);
-    } else {
-      setCanConfirmSave(false);
-    }
-  }, [modalStep]);
-
-  // Variation Elo : calcul automatique FIDE avec possibilité de modification manuelle
-  const [manualEloChange, setManualEloChange] = useState<string>('');
-  const [isManualEloOverride, setIsManualEloOverride] = useState<boolean>(false);
-
-  // Tournois triés chronologiquement du plus récent au plus vieux pour les menus déroulants
-  const chronologicallySortedTournaments = useMemo(() => {
-    return [...tournaments].sort((a, b) => b.startDate.localeCompare(a.startDate));
-  }, [tournaments]);
-
-  // Adversaires triés par ordre alphabétique "NOM, Prénom"
-  const sortedOpponents = useMemo(
-    () => sortOpponentsAlphabetically(opponents),
-    [opponents]
-  );
-
-  const linkOpponentFields = (
-    opp: OpponentPlayer,
-    targetTourneyId?: string,
-    customCadence?: TimeControlCategory
-  ) => {
-    const tId = targetTourneyId ?? tournamentId;
-    const chosenTourney = tournaments.find((t) => t.id === tId);
-    const cadence = customCadence || chosenTourney?.timeControl || timeControl;
-    const eloUnknown = isOpponentEloUnknownForCadence(opp, cadence);
-    const eloVal = getOpponentEloForCadence(opp, cadence);
-
-    setOpponentId(opp.id);
-    setOpponentName(stripQuestionMarkFromName(opp.name));
-    setOpponentNameUncertain(
-      Boolean(opp.isNameUncertain) || hasQuestionMarkInName(opp.name)
-    );
-    setOpponentFideId(opp.fideId || '');
-    setOpponentFfeId(opp.ffeId || '');
-    setOpponentEloUnknown(eloUnknown);
-    setOpponentElo(eloUnknown ? 1500 : eloVal);
-    setOpponentTitle(opp.title || 'None');
-    setOpponentFederation(opp.federation || 'FRA');
-  };
-
-  const openNewGameModal = () => {
-    const defaultTourney =
-      tournaments.find((t) => t.id === selectedTournamentFilter) ||
-      (isFriendlyMode ? undefined : tournaments[0]);
-
-    const nextTourneyId = defaultTourney
-      ? defaultTourney.id
-      : FREE_GAME_TOURNAMENT_ID;
-    const existingInContext = games.filter(
-      (g) => g.tournamentId === nextTourneyId
-    );
-
-    setEditingGameId(undefined);
-    setTournamentId(nextTourneyId);
-    setTimeControl(
-      defaultTourney?.timeControl || (isFriendlyMode ? 'Rapid' : 'Standard')
-    );
-    setRound(existingInContext.length + 1);
-    setDatePlayed(new Date().toISOString().slice(0, 10));
-    setPlayerColor(existingInContext.length % 2 === 0 ? 'White' : 'Black');
-    setPlayerElo(
-      defaultTourney?.startingElo || profile?.standardElo || 1800
-    );
-    setOpponentId('');
-    setOpponentName('');
-    setOpponentNameUncertain(false);
-    setOpponentFideId('');
-    setOpponentFfeId('');
-    setOpponentTitle('None');
-    setOpponentElo(1600);
-    setOpponentEloUnknown(false);
-    setOpponentFederation('FRA');
-    setMyScore(1);
-    setKFactorUsed(profile?.kFactor || 20);
-    setEcoCode('');
-    setOpeningName('');
-    setPgn('');
-    setChessComUrl('');
-    setKeyMomentNote('');
-    setManualEloChange('');
-    setIsManualEloOverride(false);
-    setModalStep(1);
-    setIsModalOpen(true);
-  };
-
-  const openEditGameModal = (g: FideGame) => {
-    const unknownElo =
-      Boolean(g.opponentEloUnknown) || Number(g.opponentElo) <= 0;
-    setEditingGameId(g.id);
-    setTournamentId(g.tournamentId || FREE_GAME_TOURNAMENT_ID);
-    setTimeControl(g.timeControl || 'Standard');
-    setRound(g.round);
-    setDatePlayed(g.datePlayed);
-    setPlayerColor(g.playerColor);
-    setPlayerElo(g.playerElo);
-    setOpponentId(g.opponentId || '');
-    setOpponentName(stripQuestionMarkFromName(g.opponentName));
-    setOpponentNameUncertain(
-      Boolean(g.opponentNameUncertain) ||
-        hasQuestionMarkInName(g.opponentName)
-    );
-    setOpponentFideId(g.opponentFideId);
-    setOpponentFfeId(g.opponentFfeId || '');
-    setOpponentTitle(g.opponentTitle);
-    setOpponentEloUnknown(unknownElo);
-    setOpponentElo(unknownElo ? 1500 : g.opponentElo);
-    setOpponentFederation(g.opponentFederation);
-    setMyScore(g.playerScore);
-    setKFactorUsed(g.kFactorUsed);
-    setEcoCode(g.ecoCode);
-    setOpeningName(g.openingName);
-    setPgn(g.pgn);
-    setChessComUrl(g.chessComUrl || '');
-    setKeyMomentNote(g.keyMomentNote);
-    setManualEloChange(
-      g.eloChange >= 0 ? `+${g.eloChange.toFixed(1)}` : g.eloChange.toFixed(1)
-    );
-    setIsManualEloOverride(true);
-    setModalStep(1);
-    setIsModalOpen(true);
-  };
-
-  const computedResult = useMemo(
-    () => getResultFromPlayerScore(myScore, playerColor),
-    [myScore, playerColor]
-  );
-
-  const expectedScore = useMemo(() => {
-    return calculateFideExpectedScore(playerElo, opponentElo);
-  }, [playerElo, opponentElo]);
-
-  const computedEloDelta = useMemo(() => {
-    if (isFriendlyMode || opponentEloUnknown) return 0;
-    return calculateFideEloChange(
-      playerElo,
-      opponentElo,
-      myScore,
-      kFactorUsed
-    );
-  }, [isFriendlyMode, opponentEloUnknown, playerElo, opponentElo, myScore, kFactorUsed]);
-
-  const effectiveEloDelta = useMemo(() => {
-    if (isManualEloOverride && manualEloChange.trim() !== '') {
-      const parsed = parseFloat(manualEloChange.replace('+', ''));
-      if (!isNaN(parsed)) return Math.round(parsed * 10) / 10;
-    }
-    return isFriendlyMode || opponentEloUnknown ? 0 : computedEloDelta;
-  }, [
-    isManualEloOverride,
-    manualEloChange,
-    isFriendlyMode,
-    opponentEloUnknown,
-    computedEloDelta,
-  ]);
 
   const activeTournament = useMemo(
     () => tournaments.find((t) => t.id === selectedTournamentFilter) || null,
@@ -349,6 +127,15 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
         ) {
           return false;
         }
+        if (cadenceFilter !== 'ALL' && g.timeControl !== cadenceFilter) {
+          return false;
+        }
+        if (colorFilter !== 'ALL' && g.playerColor !== colorFilter) {
+          return false;
+        }
+        if (resultFilter !== 'ALL' && String(g.playerScore) !== resultFilter) {
+          return false;
+        }
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase();
           return (
@@ -362,7 +149,8 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
             g.opponentFideId.toLowerCase().includes(q) ||
             (g.opponentFfeId || '').toLowerCase().includes(q) ||
             g.tournamentName.toLowerCase().includes(q) ||
-            g.openingName.toLowerCase().includes(q)
+            (g.ecoCode || '').toLowerCase().includes(q) ||
+            (g.openingName || '').toLowerCase().includes(q)
           );
         }
         return true;
@@ -374,11 +162,16 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
         ) {
           return a.round - b.round;
         }
-        return (
-          b.datePlayed.localeCompare(a.datePlayed) || b.round - a.round
-        );
+        return b.datePlayed.localeCompare(a.datePlayed) || b.round - a.round;
       });
-  }, [games, selectedTournamentFilter, searchQuery]);
+  }, [
+    games,
+    selectedTournamentFilter,
+    cadenceFilter,
+    colorFilter,
+    resultFilter,
+    searchQuery,
+  ]);
 
   const summary = useMemo(() => {
     const count = filteredGames.length;
@@ -401,19 +194,6 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
     setTimeout(() => setCopiedPgnId(null), 2500);
   };
 
-  const handleAnalyzeOnChessCom = (g: FideGame) => {
-    if (g.pgn) {
-      navigator.clipboard?.writeText(g.pgn).catch(() => {});
-      setCopiedPgnId(g.id);
-      setTimeout(() => setCopiedPgnId(null), 3000);
-    }
-    const targetUrl =
-      g.chessComUrl && g.chessComUrl.trim()
-        ? g.chessComUrl.trim()
-        : 'https://www.chess.com/analysis';
-    window.open(targetUrl, '_blank', 'noopener,noreferrer');
-  };
-
   const findOpponentRecordId = (g: FideGame): string | null => {
     const baseTarget = stripQuestionMarkFromName(g.opponentName).toLowerCase();
     const found = opponents.find(
@@ -428,130 +208,109 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
     return found ? found.id : null;
   };
 
-  const handleSubmit = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (modalStep !== 4) return;
-    const isFree =
-      !tournamentId || tournamentId === FREE_GAME_TOURNAMENT_ID;
-    const chosenTourney = isFree
-      ? undefined
-      : tournaments.find((t) => t.id === tournamentId);
+  const hasActiveFilters =
+    Boolean(selectedTournamentFilter) ||
+    cadenceFilter !== 'ALL' ||
+    colorFilter !== 'ALL' ||
+    resultFilter !== 'ALL' ||
+    Boolean(searchQuery.trim());
 
-    const finalTourneyId = chosenTourney
-      ? chosenTourney.id
-      : FREE_GAME_TOURNAMENT_ID;
-    const finalTourneyName = chosenTourney
-      ? chosenTourney.name
-      : FREE_GAME_TOURNAMENT_NAME;
-    const finalCadence = chosenTourney
-      ? chosenTourney.timeControl
-      : timeControl;
-
-    setIsSubmitting(true);
-    try {
-      await onSaveGame(
-        {
-          tournamentId: finalTourneyId,
-          tournamentName: finalTourneyName,
-          round: Number(round) || 1,
-          datePlayed,
-          timeControl: finalCadence,
-          playerColor,
-          playerElo: Number(playerElo) || 1500,
-          opponentId: opponentId || undefined,
-          opponentName: formatPlayerNameLastFirst(
-            opponentName || (opponentNameUncertain ? 'INCONNU' : 'Adversaire'),
-            opponentNameUncertain
-          ),
-          opponentNameUncertain,
-          opponentFideId,
-          opponentFfeId,
-          opponentTitle,
-          opponentElo: opponentEloUnknown ? 0 : Number(opponentElo),
-          opponentEloUnknown,
-          opponentFederation,
-          result: computedResult,
-          playerScore: myScore,
-          eloChange: effectiveEloDelta,
-          kFactorUsed,
-          ecoCode,
-          openingName,
-          movesCount: pgn ? pgn.split(/\d+\./).length - 1 : 0,
-          termination: 'Resignation',
-          pgn,
-          chessComUrl,
-          keyMomentNote,
-        },
-        editingGameId
-      );
-      setIsModalOpen(false);
-    } finally {
-      setIsSubmitting(false);
-    }
+  const resetAllFilters = () => {
+    onSelectTournamentFilter('');
+    setCadenceFilter('ALL');
+    setColorFilter('ALL');
+    setResultFilter('ALL');
+    setSearchQuery('');
   };
 
+  const defaultRoundForNew = useMemo(() => {
+    const targetTourneyId =
+      selectedTournamentFilter ||
+      (isFriendlyMode
+        ? FREE_GAME_TOURNAMENT_ID
+        : chronologicallySortedTournaments[0]?.id || FREE_GAME_TOURNAMENT_ID);
+    const count = games.filter((g) => g.tournamentId === targetTourneyId).length;
+    return count + 1;
+  }, [
+    games,
+    selectedTournamentFilter,
+    isFriendlyMode,
+    chronologicallySortedTournaments,
+  ]);
+
   const inputClass =
-    'w-full px-3 py-2 text-xs bg-[#090B0E] border border-[#242C3B] rounded-xl text-[#F3F5F8] placeholder-[#697588] focus:outline-none focus:border-[#D4A853] transition-colors';
+    'w-full px-3 py-2 text-xs ind-input rounded-lg placeholder-[#64748B]';
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4 border-b border-[#202734] pb-4">
+    <div className="space-y-5">
+      {/* En-tête */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#222A36] pb-4">
         <div>
-          <h1 className="font-display text-2xl sm:text-[26px] font-semibold tracking-tight text-[#F3F5F8]">
+          <h1 className="font-display text-2xl sm:text-[26px] font-bold tracking-tight text-[#F1F5F9]">
             {isFriendlyMode ? 'Parties Amicales' : 'Registre des Parties'}
           </h1>
-          <p className="text-xs text-[#9BA7B8] mt-1">
+          <p className="text-xs text-[#94A3B8] mt-1">
             {isFriendlyMode
               ? 'Parties libres (hors tournoi) ou rattachées à une session amicale, sans variation Elo.'
-              : 'Historique de vos rondes homologuées et notation PGN copiable.'}
+              : 'Saisie PGN intelligente, ouvertures ECO, terminaisons et suivi Elo officiel.'}
           </p>
         </div>
 
-        <IconButton
-          variant="primary"
-          size="lg"
-          label={
-            isFriendlyMode
-              ? 'Ajouter une partie amicale'
-              : 'Ajouter une nouvelle partie'
-          }
-          onClick={() => {
-            setStepError(null);
-            openNewGameModal();
-          }}
-        >
-          <Plus className="w-5 h-5" />
-        </IconButton>
+        <div className="flex items-center gap-2 shrink-0">
+          {filteredGames.length > 0 && (
+            <>
+              <IconButton
+                variant="surface"
+                size="md"
+                label={`Exporter ${filteredGames.length} partie(s) en CSV`}
+                onClick={() => exportGamesToCsv(filteredGames)}
+              >
+                <Download className="w-4 h-4" />
+              </IconButton>
+              <IconButton
+                variant="surface"
+                size="md"
+                label={`Exporter ${filteredGames.length} partie(s) en PGN`}
+                onClick={() =>
+                  exportGamesToPgnBundle(
+                    filteredGames,
+                    profile?.displayName || accountName
+                  )
+                }
+              >
+                <FileText className="w-4 h-4 text-[#E5A93C]" />
+              </IconButton>
+            </>
+          )}
+          <IconButton
+            variant="primary"
+            size="lg"
+            label={
+              isFriendlyMode
+                ? 'Ajouter une partie amicale'
+                : 'Ajouter une nouvelle partie'
+            }
+            onClick={() => {
+              setEditingGame(null);
+              setIsEntryModalOpen(true);
+            }}
+          >
+            <Plus className="w-5 h-5" />
+          </IconButton>
+        </div>
       </div>
 
-      {/* Filtre par tournoi / parties libres */}
-      <div className="bg-[#11151C] border border-[#202734] rounded-2xl p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="text-[11px] font-semibold text-[#9BA7B8]">
-            Filtrer par cadre ou tournoi
-          </div>
-
-          <div className="relative w-full sm:w-72">
-            <Search className="w-4 h-4 text-[#697588] absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Adversaire, ouverture, ID..."
-              className={`${inputClass} pl-9`}
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-          <div className="relative flex-1">
+      {/* Panneau de filtrage multicritères */}
+      <div className="ind-panel rounded-xl p-4 sm:p-5 space-y-3.5">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+          <div className="md:col-span-5">
             <select
               value={selectedTournamentFilter}
               onChange={(e) => onSelectTournamentFilter(e.target.value)}
               className={`${inputClass} cursor-pointer`}
             >
               <option value="">
-                Toutes les parties enregistrées ({games.length})
+                Toutes les compétitions ({games.length})
               </option>
               {(isFriendlyMode || freeGamesCount > 0) && (
                 <option value={FREE_GAME_TOURNAMENT_ID}>
@@ -562,71 +321,116 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                 const count = games.filter((g) => g.tournamentId === t.id).length;
                 return (
                   <option key={t.id} value={t.id}>
-                    [{t.startDate}] · {t.name} ({count} partie{count > 1 ? 's' : ''} · {t.timeControl})
+                    [{t.startDate}] {t.name} ({count} p. · {t.timeControl})
                   </option>
                 );
               })}
             </select>
           </div>
 
-          {selectedTournamentFilter && (
-            <IconButton
-              variant="danger"
-              size="md"
-              label="Réinitialiser le filtre"
-              onClick={() => onSelectTournamentFilter('')}
+          <div className="md:col-span-2">
+            <select
+              value={cadenceFilter}
+              onChange={(e) =>
+                setCadenceFilter(e.target.value as 'ALL' | TimeControlCategory)
+              }
+              className={`${inputClass} cursor-pointer`}
             >
-              <RotateCcw className="w-4 h-4" />
-            </IconButton>
-          )}
+              <option value="ALL">Cadence : Toutes</option>
+              <option value="Standard">Classique</option>
+              <option value="Rapid">Rapide</option>
+              <option value="Blitz">Blitz</option>
+            </select>
+          </div>
+
+          <div className="md:col-span-2">
+            <select
+              value={colorFilter}
+              onChange={(e) =>
+                setColorFilter(e.target.value as 'ALL' | PlayerColor)
+              }
+              className={`${inputClass} cursor-pointer`}
+            >
+              <option value="ALL">Couleur : Toutes</option>
+              <option value="White">Blancs</option>
+              <option value="Black">Noirs</option>
+            </select>
+          </div>
+
+          <div className="md:col-span-3 flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Joueur, ECO, ouverture, ID..."
+                className={`${inputClass} pl-8`}
+              />
+            </div>
+            {hasActiveFilters && (
+              <IconButton
+                variant="danger"
+                size="sm"
+                label="Réinitialiser les filtres"
+                onClick={resetAllFilters}
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </IconButton>
+            )}
+          </div>
         </div>
 
-        {/* Résumé */}
-        <div className="pt-3 border-t border-[#202734] flex flex-wrap items-center justify-between gap-4 text-xs text-[#9BA7B8]">
-          <div>
-            {selectedTournamentFilter === FREE_GAME_TOURNAMENT_ID ? (
-              <span>
-                Sélection :{' '}
-                <strong className="text-[#F3F5F8]">
-                  Parties libres (Hors tournoi)
-                </strong>
+        {/* Boutons rapides résultat + Résumé dynamique */}
+        <div className="pt-3 border-t border-[#222A36] flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 font-mono">
+            {(
+              [
+                { id: 'ALL', label: 'Tous' },
+                { id: '1', label: '1 · Victoires' },
+                { id: '0.5', label: '½ · Nulles' },
+                { id: '0', label: '0 · Défaites' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setResultFilter(opt.id)}
+                className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold cursor-pointer transition-colors ${
+                  resultFilter === opt.id
+                    ? 'bg-[#E5A93C] text-[#07090C] border-[#E5A93C]'
+                    : 'bg-[#0D1015] text-[#94A3B8] border-[#222A36] hover:text-[#F1F5F9]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+            {activeTournament && (
+              <span className="ml-2 font-sans text-[#94A3B8] hidden sm:inline">
+                · <strong className="text-[#F1F5F9]">{activeTournament.name}</strong>
               </span>
-            ) : activeTournament ? (
-              <span>
-                Sélection :{' '}
-                <strong className="text-[#F3F5F8]">
-                  {activeTournament.name}
-                </strong>{' '}
-                ({activeTournament.location})
-              </span>
-            ) : (
-              <span>Ensemble des parties enregistrées</span>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums text-[#CBD5E1]">
+          <div className="flex flex-wrap items-center gap-3 font-mono tabular-nums text-[#CBD5E1]">
             <span>
-              Score :{' '}
-              <strong className="text-[#F3F5F8]">
+              Score{' '}
+              <strong className="text-[#F1F5F9]">
                 {summary.score} / {summary.count}
               </strong>
             </span>
             {!isFriendlyMode && (
               <>
-                <span className="text-[#475569]" aria-hidden="true">
-                  ·
-                </span>
+                <span className="text-[#334155]">·</span>
                 <span>
-                  Performance :{' '}
-                  <strong className="text-[#D4A853]">
+                  Perf{' '}
+                  <strong className="text-[#E5A93C]">
                     {summary.perf || '—'}
                   </strong>
                 </span>
-                <span className="text-[#475569]" aria-hidden="true">
-                  ·
-                </span>
+                <span className="text-[#334155]">·</span>
                 <span>
-                  Bilan Elo :{' '}
+                  Bilan{' '}
                   <strong
                     className={
                       summary.netElo >= 0 ? 'text-emerald-400' : 'text-rose-400'
@@ -643,12 +447,12 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
         </div>
       </div>
 
-      {/* Tableau des Parties */}
-      <div className="bg-[#11151C] border border-[#202734] rounded-2xl overflow-hidden">
+      {/* Tableau / Liste des Parties */}
+      <div className="ind-panel rounded-xl overflow-hidden">
         {filteredGames.length === 0 ? (
           <div className="p-12 text-center space-y-4">
             <Swords className="w-8 h-8 text-emerald-400 mx-auto opacity-80" />
-            <p className="text-sm font-semibold text-[#F3F5F8]">
+            <p className="text-sm font-semibold text-[#F1F5F9]">
               Aucune partie enregistrée pour cette sélection.
             </p>
             <div className="flex justify-center">
@@ -657,8 +461,8 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                 size="lg"
                 label="Ajouter une partie"
                 onClick={() => {
-                  setStepError(null);
-                  openNewGameModal();
+                  setEditingGame(null);
+                  setIsEntryModalOpen(true);
                 }}
               >
                 <Plus className="w-5 h-5" />
@@ -668,7 +472,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
         ) : (
           <>
             {/* CARTES MOBILES (< 768px) */}
-            <div className="md:hidden divide-y divide-[#202734]">
+            <div className="md:hidden divide-y divide-[#222A36]">
               {filteredGames.map((g) => {
                 const displayOppName = formatPlayerNameLastFirst(
                   g.opponentName,
@@ -686,7 +490,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                   <div
                     key={g.id}
                     onClick={() => onSetInspectedGame(g)}
-                    className="p-4 active:bg-[#171C26] cursor-pointer space-y-2.5 transition-colors"
+                    className="p-4 active:bg-[#181D27] cursor-pointer space-y-2 transition-colors"
                   >
                     <div className="flex items-start justify-between gap-2.5">
                       <div className="min-w-0 flex-1">
@@ -696,31 +500,32 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                             size="xs"
                           />
                           {g.opponentTitle !== 'None' && (
-                            <span className="font-mono text-[10px] font-bold text-[#D4A853]">
+                            <span className="font-mono text-[10px] font-bold text-[#E5A93C]">
                               {g.opponentTitle}
                             </span>
                           )}
-                          <span className="font-semibold text-sm text-[#F3F5F8] truncate">
+                          <span className="font-semibold text-sm text-[#F1F5F9] truncate">
                             {displayOppName}
                           </span>
-                          <span className="px-1.5 py-0.5 rounded bg-[#171C26] border border-[#242C3B] font-mono text-[11px] font-bold text-[#CBD5E1]">
-                            {displayOppElo}
+                          <span className="font-mono text-xs font-bold text-[#94A3B8]">
+                            ({displayOppElo})
                           </span>
                         </div>
-                        <div className="text-[11px] text-[#9BA7B8] mt-1 truncate">
+                        <div className="text-[11px] text-[#94A3B8] mt-0.5 truncate">
                           {isFree
                             ? FREE_GAME_TOURNAMENT_NAME
                             : g.tournamentName}
+                          {g.ecoCode ? ` · ${g.ecoCode}` : ''}
                         </div>
                       </div>
 
                       <span
-                        className={`shrink-0 px-2 py-0.5 rounded-lg border font-mono text-[11px] font-bold ${
+                        className={`shrink-0 font-mono text-xs font-bold ${
                           g.playerScore === 1
-                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                            ? 'text-emerald-400'
                             : g.playerScore === 0
-                            ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-                            : 'bg-[#D4A853]/15 text-[#D4A853] border-[#D4A853]/30'
+                            ? 'text-rose-400'
+                            : 'text-[#E5A93C]'
                         }`}
                       >
                         {g.playerScore === 1
@@ -731,35 +536,27 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 pt-1 text-[11px] font-mono">
-                      <div className="flex flex-wrap items-center gap-1.5 text-[#9BA7B8]">
+                    <div className="flex items-center justify-between gap-2 pt-1 text-[11px] font-mono tabular-nums">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[#94A3B8]">
                         <span className="inline-flex items-center gap-1 text-[#CBD5E1]">
                           <span
                             className={`w-2 h-2 rounded-xs border ${
                               g.playerColor === 'White'
-                                ? 'bg-[#F3F5F8] border-[#CBD5E1]'
-                                : 'bg-[#090B0E] border-[#475569]'
+                                ? 'bg-[#F1F5F9] border-[#CBD5E1]'
+                                : 'bg-[#07090C] border-[#475569]'
                             }`}
                           />
                           {g.playerColor === 'White' ? 'Blancs' : 'Noirs'}
                         </span>
-                        <span className="text-[#475569]">·</span>
+                        <span className="text-[#334155]">·</span>
                         <span>{g.datePlayed}</span>
-                        <span className="text-[#475569]">·</span>
+                        <span className="text-[#334155]">·</span>
                         <span>{isFree ? 'Libre' : `R${g.round}`}</span>
-                        <span className="text-[#475569]">·</span>
-                        <span>
-                          {g.timeControl === 'Standard'
-                            ? 'Classique'
-                            : g.timeControl === 'Rapid'
-                            ? 'Rapide'
-                            : 'Blitz'}
-                        </span>
                         {!isFriendlyMode && (
                           <>
-                            <span className="text-[#475569]">·</span>
+                            <span className="text-[#334155]">·</span>
                             {g.opponentEloUnknown || g.opponentElo <= 0 ? (
-                              <span className="text-[#697588]">—</span>
+                              <span className="text-[#64748B]">—</span>
                             ) : (
                               <span
                                 className={`font-bold ${
@@ -786,8 +583,8 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                           size="xs"
                           label="Modifier la partie"
                           onClick={() => {
-                            setStepError(null);
-                            openEditGameModal(g);
+                            setEditingGame(g);
+                            setIsEntryModalOpen(true);
                           }}
                         >
                           <Edit3 className="w-3.5 h-3.5" />
@@ -810,188 +607,211 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
             {/* TABLEAU DESKTOP (>= 768px) */}
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="atelier-header-strip text-[11px] font-semibold text-[#9BA7B8]">
-                  <th className="py-3 px-4">Date & Ronde</th>
-                  <th className="py-3 px-4">Adversaire</th>
-                  <th className="py-3 px-4 text-right">Elo Adv.</th>
-                  <th className="py-3 px-4">Couleur</th>
-                  <th className="py-3 px-4 text-center">Résultat</th>
-                  {!isFriendlyMode && (
-                    <th className="py-3 px-4 text-right">Variation</th>
-                  )}
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#202734] text-xs">
-                {filteredGames.map((g) => {
-                  const displayOppName = formatPlayerNameLastFirst(
-                    g.opponentName,
-                    g.opponentNameUncertain
-                  );
-                  const displayOppElo = formatEloDisplay(
-                    g.opponentElo,
-                    g.opponentEloUnknown
-                  );
-                  const isFree =
-                    !g.tournamentId ||
-                    g.tournamentId === FREE_GAME_TOURNAMENT_ID;
+                <thead>
+                  <tr className="ind-panel-header text-[11px] font-semibold text-[#94A3B8]">
+                    <th className="py-3 px-4">Date &amp; Ronde</th>
+                    <th className="py-3 px-4">Adversaire &amp; Ouverture</th>
+                    <th className="py-3 px-4 text-right">Elo Adv.</th>
+                    <th className="py-3 px-4">Couleur</th>
+                    <th className="py-3 px-4 text-center">Résultat</th>
+                    {!isFriendlyMode && (
+                      <th className="py-3 px-4 text-right">Variation</th>
+                    )}
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#222A36] text-xs">
+                  {filteredGames.map((g) => {
+                    const displayOppName = formatPlayerNameLastFirst(
+                      g.opponentName,
+                      g.opponentNameUncertain
+                    );
+                    const displayOppElo = formatEloDisplay(
+                      g.opponentElo,
+                      g.opponentEloUnknown
+                    );
+                    const isFree =
+                      !g.tournamentId ||
+                      g.tournamentId === FREE_GAME_TOURNAMENT_ID;
 
-                  return (
-                    <tr
-                      key={g.id}
-                      onClick={() => onSetInspectedGame(g)}
-                      className="cursor-pointer transition-colors hover:bg-[#171C26]"
-                    >
-                      <td className="py-3.5 px-4 font-mono whitespace-nowrap">
-                        <div className="font-semibold text-[#F3F5F8]">
-                          {g.datePlayed}
-                        </div>
-                        <div className="text-[11px] text-[#697588]">
-                          {isFree ? 'Partie libre' : `Ronde ${g.round}`} ·{' '}
-                          {g.timeControl === 'Standard'
-                            ? 'Classique'
-                            : g.timeControl === 'Rapid'
-                            ? 'Rapide'
-                            : 'Blitz'}
-                          {!isFriendlyMode && (() => {
-                            const tourney = tournaments.find(
-                              (t) => t.id === g.tournamentId
-                            );
-                            const fp = getFidePublicationPeriodFromDate(
-                              tourney
-                                ? tourney.endDate || tourney.startDate
-                                : g.datePlayed
-                            );
-                            return fp ? (
-                              <span className="text-[#D4A853]">
-                                {' '}
-                                · FIDE {formatPeriodLabel(fp)}
+                    return (
+                      <tr
+                        key={g.id}
+                        onClick={() => onSetInspectedGame(g)}
+                        className="cursor-pointer transition-colors hover:bg-[#181D27]"
+                      >
+                        <td className="py-3 px-4 font-mono tabular-nums whitespace-nowrap">
+                          <div className="font-semibold text-[#F1F5F9]">
+                            {g.datePlayed}
+                          </div>
+                          <div className="text-[11px] text-[#64748B]">
+                            {isFree ? 'Libre' : `R${g.round}`} ·{' '}
+                            {g.timeControl === 'Standard'
+                              ? 'Classique'
+                              : g.timeControl === 'Rapid'
+                              ? 'Rapide'
+                              : 'Blitz'}
+                            {!isFriendlyMode && (() => {
+                              const tourney = tournaments.find(
+                                (t) => t.id === g.tournamentId
+                              );
+                              const fp = getFidePublicationPeriodFromDate(
+                                tourney
+                                  ? tourney.endDate || tourney.startDate
+                                  : g.datePlayed
+                              );
+                              return fp ? (
+                                <span className="text-[#E5A93C]">
+                                  {' '}
+                                  · FIDE {formatPeriodLabel(fp)}
+                                </span>
+                              ) : null;
+                            })()}
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-4">
+                          <div className="font-semibold text-[#F1F5F9] flex items-center gap-2">
+                            <FederationFlag
+                              code={g.opponentFederation || 'FRA'}
+                              size="xs"
+                            />
+                            {g.opponentTitle !== 'None' && (
+                              <span className="font-mono text-[10px] font-bold text-[#E5A93C]">
+                                {g.opponentTitle}
                               </span>
-                            ) : null;
-                          })()}
-                        </div>
-                      </td>
-
-                      <td className="py-3.5 px-4">
-                        <div className="font-semibold text-[#F3F5F8] flex items-center gap-2">
-                          <FederationFlag
-                            code={g.opponentFederation || 'FRA'}
-                            size="xs"
-                          />
-                          {g.opponentTitle !== 'None' && (
-                            <span className="font-mono text-[10px] font-bold text-[#D4A853]">
-                              {g.opponentTitle}
+                            )}
+                            <span>{displayOppName}</span>
+                          </div>
+                          <div className="text-[11px] text-[#94A3B8] mt-0.5 flex flex-wrap items-center gap-1.5">
+                            <span>
+                              {isFree
+                                ? FREE_GAME_TOURNAMENT_NAME
+                                : g.tournamentName}
                             </span>
-                          )}
-                          <span>{displayOppName}</span>
-                        </div>
-                        <div className="text-[11px] text-[#697588] mt-0.5">
-                          {isFree
-                            ? FREE_GAME_TOURNAMENT_NAME
-                            : g.tournamentName}
-                        </div>
-                      </td>
+                            {(g.ecoCode || g.openingName) && (
+                              <>
+                                <span className="text-[#334155]">·</span>
+                                <span className="font-mono text-[#E5A93C]">
+                                  {g.ecoCode}
+                                </span>
+                                {g.openingName && (
+                                  <span className="text-[#64748B] truncate max-w-[220px]">
+                                    {g.openingName}
+                                  </span>
+                                )}
+                              </>
+                            )}
+                            {g.movesCount > 0 && (
+                              <>
+                                <span className="text-[#334155]">·</span>
+                                <span className="font-mono text-[#64748B]">
+                                  {g.movesCount}c
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </td>
 
-                      <td className="py-3.5 px-4 text-right font-mono tabular-nums font-bold text-[#F3F5F8]">
-                        {displayOppElo === '?' ? (
-                          <span className="text-[#D4A853]">?</span>
-                        ) : (
-                          displayOppElo
-                        )}
-                      </td>
-
-                      <td className="py-3.5 px-4 font-medium text-[#CBD5E1]">
-                        <span className="inline-flex items-center gap-1.5">
-                          <span
-                            className={`w-2.5 h-2.5 rounded-xs border ${
-                              g.playerColor === 'White'
-                                ? 'bg-[#F3F5F8] border-[#CBD5E1]'
-                                : 'bg-[#090B0E] border-[#475569]'
-                            }`}
-                          />
-                          {g.playerColor === 'White' ? 'Blancs' : 'Noirs'}
-                        </span>
-                      </td>
-
-                      <td className="py-3.5 px-4 text-center font-mono font-bold">
-                        <span
-                          className={
-                            g.playerScore === 1
-                              ? 'text-emerald-400'
-                              : g.playerScore === 0
-                              ? 'text-rose-400'
-                              : 'text-[#D4A853]'
-                          }
-                        >
-                          {g.playerScore === 1
-                            ? '1 · Victoire'
-                            : g.playerScore === 0.5
-                            ? '½ · Nulle'
-                            : '0 · Défaite'}
-                        </span>
-                      </td>
-
-                      {!isFriendlyMode && (
-                        <td className="py-3.5 px-4 text-right font-mono tabular-nums font-bold">
-                          {g.opponentEloUnknown || g.opponentElo <= 0 ? (
-                            <span className="text-[#697588]">—</span>
+                        <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-[#F1F5F9]">
+                          {displayOppElo === '?' ? (
+                            <span className="text-[#E5A93C]">?</span>
                           ) : (
-                            <span
-                              className={
-                                g.eloChange >= 0
-                                  ? 'text-emerald-400'
-                                  : 'text-rose-400'
-                              }
-                            >
-                              {g.eloChange >= 0
-                                ? `+${g.eloChange.toFixed(1)}`
-                                : g.eloChange.toFixed(1)}
-                            </span>
+                            displayOppElo
                           )}
                         </td>
-                      )}
 
-                      <td
-                        className="py-3.5 px-4 text-right whitespace-nowrap"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div className="inline-flex items-center gap-1.5">
-                          <IconButton
-                            variant="surface"
-                            size="sm"
-                            label="Infos & Notation PGN"
-                            onClick={() => onSetInspectedGame(g)}
-                          >
-                            <Info className="w-3.5 h-3.5" />
-                          </IconButton>
+                        <td className="py-3 px-4 font-medium text-[#CBD5E1]">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span
+                              className={`w-2.5 h-2.5 rounded-xs border ${
+                                g.playerColor === 'White'
+                                  ? 'bg-[#F1F5F9] border-[#CBD5E1]'
+                                  : 'bg-[#07090C] border-[#475569]'
+                              }`}
+                            />
+                            {g.playerColor === 'White' ? 'Blancs' : 'Noirs'}
+                          </span>
+                        </td>
 
-                          <IconButton
-                            variant="ghost"
-                            size="sm"
-                            label="Modifier la partie"
-                            onClick={() => {
-                              setStepError(null);
-                              openEditGameModal(g);
-                            }}
+                        <td className="py-3 px-4 text-center font-mono font-bold">
+                          <span
+                            className={
+                              g.playerScore === 1
+                                ? 'text-emerald-400'
+                                : g.playerScore === 0
+                                ? 'text-rose-400'
+                                : 'text-[#E5A93C]'
+                            }
                           >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </IconButton>
+                            {g.playerScore === 1
+                              ? '1 · Victoire'
+                              : g.playerScore === 0.5
+                              ? '½ · Nulle'
+                              : '0 · Défaite'}
+                          </span>
+                        </td>
 
-                          <IconButton
-                            variant="danger"
-                            size="sm"
-                            label="Supprimer la partie"
-                            onClick={() => setGameToDelete(g)}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </IconButton>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
+                        {!isFriendlyMode && (
+                          <td className="py-3 px-4 text-right font-mono tabular-nums font-bold">
+                            {g.opponentEloUnknown || g.opponentElo <= 0 ? (
+                              <span className="text-[#64748B]">—</span>
+                            ) : (
+                              <span
+                                className={
+                                  g.eloChange >= 0
+                                    ? 'text-emerald-400'
+                                    : 'text-rose-400'
+                                }
+                              >
+                                {g.eloChange >= 0
+                                  ? `+${g.eloChange.toFixed(1)}`
+                                  : g.eloChange.toFixed(1)}
+                              </span>
+                            )}
+                          </td>
+                        )}
+
+                        <td
+                          className="py-3 px-4 text-right whitespace-nowrap"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="inline-flex items-center gap-1.5">
+                            <IconButton
+                              variant="surface"
+                              size="sm"
+                              label="Infos & Notation PGN"
+                              onClick={() => onSetInspectedGame(g)}
+                            >
+                              <Info className="w-3.5 h-3.5" />
+                            </IconButton>
+
+                            <IconButton
+                              variant="ghost"
+                              size="sm"
+                              label="Modifier la partie"
+                              onClick={() => {
+                                setEditingGame(g);
+                                setIsEntryModalOpen(true);
+                              }}
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </IconButton>
+
+                            <IconButton
+                              variant="danger"
+                              size="sm"
+                              label="Supprimer la partie"
+                              onClick={() => setGameToDelete(g)}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </IconButton>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
               </table>
             </div>
           </>
@@ -1000,17 +820,17 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
 
       {/* MODALE DÉTAILS DE LA PARTIE & NOTATION PGN COPIABLE */}
       {inspectedGame && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-xs p-0 sm:p-4 overflow-y-auto">
-          <div className="bg-[#11151C] border border-[#242C3B] rounded-t-3xl sm:rounded-2xl max-w-3xl w-full p-4 sm:p-6 space-y-5 max-h-[92dvh] overflow-y-auto shadow-2xl pb-safe">
-            <div className="flex items-start justify-between gap-4 border-b border-[#202734] pb-4">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/85 backdrop-blur-xs p-0 sm:p-4 overflow-y-auto">
+          <div className="bg-[#12161E] border border-[#263040] rounded-t-2xl sm:rounded-xl max-w-3xl w-full p-4 sm:p-6 space-y-5 max-h-[92dvh] overflow-y-auto shadow-2xl pb-safe">
+            <div className="flex items-start justify-between gap-4 border-b border-[#222A36] pb-4">
               <div>
-                <div className="text-xs font-mono text-[#9BA7B8]">
+                <div className="text-xs font-mono text-[#94A3B8]">
                   {inspectedGame.tournamentId === FREE_GAME_TOURNAMENT_ID
                     ? FREE_GAME_TOURNAMENT_NAME
                     : `${inspectedGame.tournamentName} · Ronde ${inspectedGame.round}`}{' '}
                   · {inspectedGame.datePlayed}
                 </div>
-                <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#F3F5F8] mt-1 flex items-center gap-2 flex-wrap">
+                <h2 className="font-display text-xl sm:text-2xl font-bold text-[#F1F5F9] mt-1 flex items-center gap-2 flex-wrap">
                   <FederationFlag
                     code={inspectedGame.opponentFederation || 'FRA'}
                     size="sm"
@@ -1039,8 +859,8 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                   onClick={() => {
                     const g = inspectedGame;
                     onSetInspectedGame(null);
-                    setStepError(null);
-                    openEditGameModal(g);
+                    setEditingGame(g);
+                    setIsEntryModalOpen(true);
                   }}
                 >
                   <Edit3 className="w-4 h-4" />
@@ -1064,19 +884,19 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
               {/* Colonne gauche */}
-              <div className="md:col-span-5 space-y-4">
-                <div className="grid grid-cols-2 divide-x divide-[#202734] bg-[#0D1016] border border-[#202734] rounded-xl text-xs overflow-hidden">
+              <div className="md:col-span-5 space-y-3">
+                <div className="grid grid-cols-2 divide-x divide-y divide-[#222A36] bg-[#0D1015] border border-[#222A36] rounded-xl text-xs overflow-hidden">
                   <div className="p-3">
-                    <div className="text-[#9BA7B8] font-medium">Résultat</div>
+                    <div className="text-[#94A3B8] font-medium">Résultat</div>
                     <div
                       className={`text-sm font-mono font-bold mt-0.5 ${
                         inspectedGame.playerScore === 1
                           ? 'text-emerald-400'
                           : inspectedGame.playerScore === 0
                           ? 'text-rose-400'
-                          : 'text-[#D4A853]'
+                          : 'text-[#E5A93C]'
                       }`}
                     >
                       {inspectedGame.playerScore === 1
@@ -1089,14 +909,14 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
 
                   {!isFriendlyMode ? (
                     <div className="p-3">
-                      <div className="text-[#9BA7B8] font-medium">
+                      <div className="text-[#94A3B8] font-medium">
                         Elo (K={inspectedGame.kFactorUsed})
                       </div>
                       <div
                         className={`text-sm font-mono font-bold mt-0.5 ${
                           inspectedGame.opponentEloUnknown ||
                           inspectedGame.opponentElo <= 0
-                            ? 'text-[#697588]'
+                            ? 'text-[#64748B]'
                             : inspectedGame.eloChange >= 0
                             ? 'text-emerald-400'
                             : 'text-rose-400'
@@ -1113,42 +933,44 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                       </div>
                     </div>
                   ) : (
-                    <div className="p-3 bg-[#171C26] border border-[#202734] rounded-xl">
-                      <div className="text-[#9BA7B8] font-medium">Cadre</div>
-                      <div className="text-sm font-semibold text-[#F3F5F8] mt-0.5">
+                    <div className="p-3">
+                      <div className="text-[#94A3B8] font-medium">Cadre</div>
+                      <div className="text-sm font-semibold text-[#F1F5F9] mt-0.5">
                         Amical
                       </div>
                     </div>
                   )}
 
-                  <div className="p-3 bg-[#171C26] border border-[#202734] rounded-xl">
-                    <div className="text-[#9BA7B8] font-medium">Couleur</div>
-                    <div className="font-mono font-semibold text-[#F3F5F8] mt-0.5">
-                      {inspectedGame.playerColor === 'White'
-                        ? 'Blancs'
-                        : 'Noirs'}
-                    </div>
-                  </div>
-
-                  <div className="p-3 bg-[#171C26] border border-[#202734] rounded-xl">
-                    <div className="text-[#9BA7B8] font-medium">Cadence</div>
-                    <div className="font-mono font-semibold text-[#F3F5F8] mt-0.5">
+                  <div className="p-3">
+                    <div className="text-[#94A3B8] font-medium">Couleur &amp; Cadence</div>
+                    <div className="font-mono font-semibold text-[#F1F5F9] mt-0.5">
+                      {inspectedGame.playerColor === 'White' ? 'Blancs' : 'Noirs'} ·{' '}
                       {inspectedGame.timeControl === 'Standard'
-                        ? 'Classique'
+                        ? 'Std'
                         : inspectedGame.timeControl === 'Rapid'
                         ? 'Rapide'
                         : 'Blitz'}
                     </div>
                   </div>
+
+                  <div className="p-3">
+                    <div className="text-[#94A3B8] font-medium">Terminaison &amp; Coups</div>
+                    <div className="font-mono font-semibold text-[#F1F5F9] mt-0.5">
+                      {getTerminationLabelFr(inspectedGame.termination)}
+                      {inspectedGame.movesCount > 0
+                        ? ` · ${inspectedGame.movesCount}c`
+                        : ''}
+                    </div>
+                  </div>
                 </div>
 
                 {/* Infos adversaire */}
-                <div className="p-4 bg-[#171C26] border border-[#202734] rounded-xl space-y-2 text-xs">
-                  <div className="font-semibold text-[#F3F5F8]">Adversaire</div>
-                  <div className="space-y-1 text-[#9BA7B8] font-mono">
+                <div className="p-3.5 bg-[#0D1015] border border-[#222A36] rounded-xl space-y-2 text-xs">
+                  <div className="font-semibold text-[#F1F5F9]">Adversaire</div>
+                  <div className="space-y-1 text-[#94A3B8] font-mono">
                     <div>
                       Nom :{' '}
-                      <strong className="text-[#F3F5F8]">
+                      <strong className="text-[#F1F5F9]">
                         {formatPlayerNameLastFirst(
                           inspectedGame.opponentName,
                           inspectedGame.opponentNameUncertain
@@ -1157,7 +979,7 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                     </div>
                     <div>
                       Elo :{' '}
-                      <strong className="text-[#F3F5F8]">
+                      <strong className="text-[#F1F5F9]">
                         {formatEloDisplay(
                           inspectedGame.opponentElo,
                           inspectedGame.opponentEloUnknown
@@ -1200,47 +1022,54 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                   )}
                 </div>
 
-                {inspectedGame.openingName && (
-                  <div className="p-3 bg-[#171C26] border border-[#202734] rounded-xl text-xs">
-                    <div className="font-medium text-[#9BA7B8]">Ouverture</div>
-                    <div className="font-semibold text-[#F3F5F8] mt-0.5">
-                      {inspectedGame.ecoCode
-                        ? `${inspectedGame.ecoCode} — `
-                        : ''}
+                {(inspectedGame.openingName || inspectedGame.ecoCode) && (
+                  <div className="p-3 bg-[#0D1015] border border-[#222A36] rounded-xl text-xs">
+                    <div className="font-medium text-[#94A3B8]">Ouverture</div>
+                    <div className="font-semibold text-[#F1F5F9] mt-0.5">
+                      {inspectedGame.ecoCode ? (
+                        <span className="font-mono text-[#E5A93C] mr-1.5">
+                          {inspectedGame.ecoCode}
+                        </span>
+                      ) : null}
                       {inspectedGame.openingName}
                     </div>
                   </div>
                 )}
 
                 {inspectedGame.keyMomentNote && (
-                  <div className="p-3 bg-[#171C26] border border-[#202734] rounded-xl text-xs text-[#CBD5E1] leading-relaxed">
-                    <div className="font-semibold text-[#F3F5F8] mb-1">
+                  <div className="p-3 bg-[#0D1015] border border-[#222A36] rounded-xl text-xs text-[#CBD5E1] leading-relaxed">
+                    <div className="font-semibold text-[#F1F5F9] mb-1">
                       Notes personnelles
                     </div>
                     {inspectedGame.keyMomentNote}
                   </div>
                 )}
 
-                <div className="flex items-center gap-2">
-                  <IconButton
-                    variant="gold"
-                    size="md"
-                    label="Ouvrir l’analyse sur Chess.com"
-                    onClick={() => handleAnalyzeOnChessCom(inspectedGame)}
-                  >
-                    <ExternalLink className="w-4 h-4" />
-                  </IconButton>
-                  <span className="text-xs text-[#9BA7B8]">
-                    Analyser sur Chess.com
-                  </span>
-                </div>
+                <a
+                  href={
+                    inspectedGame.chessComUrl && inspectedGame.chessComUrl.trim()
+                      ? inspectedGame.chessComUrl.trim()
+                      : 'https://www.chess.com/analysis'
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    if (inspectedGame.pgn) {
+                      navigator.clipboard?.writeText(inspectedGame.pgn).catch(() => {});
+                    }
+                  }}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#E5A93C] hover:bg-[#EEB854] text-[#07090C] font-bold text-xs transition-colors"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Analyser sur Chess.com (copie PGN auto)</span>
+                </a>
               </div>
 
               {/* Colonne droite : Texte PGN */}
               <div className="md:col-span-7 space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="text-xs font-semibold text-[#F3F5F8] flex items-center gap-1.5">
-                    <FileText className="w-4 h-4 text-[#D4A853]" />
+                  <div className="text-xs font-semibold text-[#F1F5F9] flex items-center gap-1.5">
+                    <FileText className="w-4 h-4 text-[#E5A93C]" />
                     Notation PGN
                   </div>
                   {inspectedGame.pgn && (
@@ -1274,18 +1103,18 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                       onClick={(e) =>
                         (e.target as HTMLTextAreaElement).select()
                       }
-                      className="w-full p-4 bg-[#090B0E] border border-[#242C3B] rounded-xl font-mono text-xs text-[#F3F5F8] leading-relaxed focus:outline-none focus:border-[#D4A853] select-all"
+                      className="w-full p-3.5 ind-input rounded-xl font-mono text-xs text-[#F1F5F9] leading-relaxed select-all"
                     />
-                    <p className="text-[11px] text-[#697588]">
+                    <p className="text-[11px] text-[#64748B]">
                       Cliquez dans la zone ou sur l’icône de copie pour copier l’intégralité des coups.
                     </p>
                   </div>
                 ) : (
-                  <div className="p-8 bg-[#171C26]/50 border border-dashed border-[#242C3B] rounded-xl text-center space-y-3">
+                  <div className="p-8 bg-[#0D1015] border border-dashed border-[#263040] rounded-xl text-center space-y-3">
                     <p className="text-sm font-semibold text-[#CBD5E1]">
                       Aucun PGN enregistré
                     </p>
-                    <p className="text-xs text-[#697588]">
+                    <p className="text-xs text-[#64748B]">
                       Ajoutez le PGN de votre partie en modifiant cette fiche.
                     </p>
                     <div className="flex justify-center">
@@ -1296,8 +1125,8 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
                         onClick={() => {
                           const g = inspectedGame;
                           onSetInspectedGame(null);
-                          setStepError(null);
-                          openEditGameModal(g);
+                          setEditingGame(g);
+                          setIsEntryModalOpen(true);
                         }}
                       >
                         <Edit3 className="w-4 h-4" />
@@ -1311,911 +1140,22 @@ export const GamesSection: React.FC<GamesSectionProps> = ({
         </div>
       )}
 
-      {/* MODAL CRÉATION / ÉDITION D'UNE PARTIE */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-xs p-0 sm:p-4 overflow-y-auto">
-          <div className="bg-[#11151C] border border-[#242C3B] rounded-t-3xl sm:rounded-2xl max-w-3xl w-full p-4 sm:p-7 space-y-5 sm:space-y-6 max-h-[92dvh] overflow-y-auto shadow-2xl pb-safe">
-            <div className="flex items-start justify-between gap-4 border-b border-[#202734] pb-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2 text-xs font-mono text-[#9BA7B8]">
-                  <span className="text-[#D4A853] font-semibold">
-                    {isFriendlyMode ? 'Partie Amicale' : 'Partie FIDE'}
-                  </span>
-                  <span className="text-[#475569]">·</span>
-                  <span>
-                    K={kFactorUsed} · Elo {playerElo}
-                  </span>
-                </div>
-                <h2 className="font-display text-xl font-semibold tracking-tight text-[#F3F5F8]">
-                  {editingGameId
-                    ? 'Modifier la partie'
-                    : 'Enregistrer une nouvelle partie'}
-                </h2>
-                <p className="text-xs text-[#9BA7B8]">
-                  Étape {modalStep} sur 4 · Validation manuelle à la fin
-                </p>
-              </div>
-              <IconButton
-                variant="ghost"
-                size="sm"
-                label="Fermer"
-                onClick={() => setIsModalOpen(false)}
-              >
-                <X className="w-4 h-4" />
-              </IconButton>
-            </div>
-
-            {/* Stepper 4 étapes */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {[
-                { step: 1, title: 'Cadre & Cadence', unlocked: true },
-                { step: 2, title: 'Adversaire', unlocked: true },
-                {
-                  step: 3,
-                  title: 'Résultat & Elo',
-                  unlocked: Boolean(opponentName.trim() || opponentNameUncertain),
-                },
-                {
-                  step: 4,
-                  title: 'Vérification',
-                  unlocked: Boolean(opponentName.trim() || opponentNameUncertain),
-                },
-              ].map((s) => (
-                <button
-                  key={s.step}
-                  type="button"
-                  onClick={() => {
-                    if (s.unlocked) {
-                      setStepError(null);
-                      setModalStep(s.step as 1 | 2 | 3 | 4);
-                    }
-                  }}
-                  className={`py-2 px-3 rounded-xl text-left border transition-all cursor-pointer ${
-                    modalStep === s.step
-                      ? 'bg-[#D4A853]/15 text-[#E5C178] border-[#D4A853]/45'
-                      : modalStep > s.step
-                      ? 'bg-[#171C26] text-[#CBD5E1] border-[#242C3B]'
-                      : 'bg-[#0D1016] text-[#697588] border-[#202734]'
-                  }`}
-                >
-                  <div className="text-[10px] font-mono font-semibold opacity-80">
-                    Étape {s.step}
-                  </div>
-                  <div className="text-xs font-semibold truncate">{s.title}</div>
-                </button>
-              ))}
-            </div>
-
-            {stepError && (
-              <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-300">
-                {stepError}
-              </div>
-            )}
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                }
-              }}
-              className="space-y-5 text-xs"
-            >
-              {/* ÉTAPE 1 : CADRE, CADENCE & MA COULEUR */}
-              {modalStep === 1 && (
-                <div className="p-4 bg-[#171C26] border border-[#202734] rounded-xl space-y-4">
-                  <div className="text-xs font-semibold text-[#F3F5F8] flex items-center gap-1.5">
-                    <Trophy className="w-3.5 h-3.5 text-[#D4A853]" />
-                    1. Cadre du match, date & cadence
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                    <div className="sm:col-span-6">
-                      <label className="block font-semibold text-[#9BA7B8] mb-1">
-                        Tournoi ou Session
-                      </label>
-                      <select
-                        value={tournamentId}
-                        onChange={(e) => {
-                          const nextId = e.target.value;
-                          setTournamentId(nextId);
-                          const chosenTourney = tournaments.find(
-                            (t) => t.id === nextId
-                          );
-                          if (chosenTourney) {
-                            setTimeControl(chosenTourney.timeControl);
-                          }
-                          const chosenOp = opponents.find(
-                            (o) => o.id === opponentId
-                          );
-                          if (chosenOp) {
-                            linkOpponentFields(
-                              chosenOp,
-                              nextId,
-                              chosenTourney?.timeControl || timeControl
-                            );
-                          }
-                        }}
-                        className={`${inputClass} bg-[#090B0E]`}
-                      >
-                        <option value={FREE_GAME_TOURNAMENT_ID}>
-                          Partie libre (Hors tournoi)
-                        </option>
-                        {chronologicallySortedTournaments.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            [{t.startDate}] {t.name} ({t.timeControl})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="sm:col-span-3">
-                      <label className="block font-semibold text-[#9BA7B8] mb-1">
-                        Cadence
-                      </label>
-                      <select
-                        value={
-                          tournamentId !== FREE_GAME_TOURNAMENT_ID
-                            ? tournaments.find((t) => t.id === tournamentId)
-                                ?.timeControl || timeControl
-                            : timeControl
-                        }
-                        disabled={tournamentId !== FREE_GAME_TOURNAMENT_ID}
-                        onChange={(e) => {
-                          const nextTc = e.target.value as TimeControlCategory;
-                          setTimeControl(nextTc);
-                          const chosenOp = opponents.find(
-                            (o) => o.id === opponentId
-                          );
-                          if (chosenOp) {
-                            linkOpponentFields(chosenOp, tournamentId, nextTc);
-                          }
-                        }}
-                        className={`${inputClass} bg-[#090B0E] disabled:opacity-50`}
-                      >
-                        <option value="Standard">Classique (Standard)</option>
-                        <option value="Rapid">Rapide</option>
-                        <option value="Blitz">Blitz</option>
-                      </select>
-                    </div>
-
-                    <div className="sm:col-span-3">
-                      <label className="block font-semibold text-[#9BA7B8] mb-1">
-                        Date jouée
-                      </label>
-                      <input
-                        type="date"
-                        value={datePlayed}
-                        onChange={(e) => setDatePlayed(e.target.value)}
-                        className={`${inputClass} bg-[#090B0E] font-mono`}
-                      />
-                    </div>
-
-                    <div className="sm:col-span-4">
-                      <label className="block font-semibold text-[#9BA7B8] mb-1">
-                        {tournamentId === FREE_GAME_TOURNAMENT_ID
-                          ? 'N° de la partie'
-                          : 'Ronde n°'}
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={50}
-                        value={round}
-                        onChange={(e) => setRound(Number(e.target.value))}
-                        className={`${inputClass} bg-[#090B0E] font-mono font-bold`}
-                      />
-                    </div>
-
-                    <div className="sm:col-span-8">
-                      <label className="block font-semibold text-[#9BA7B8] mb-1">
-                        Mon Elo lors de la partie
-                      </label>
-                      <input
-                        type="number"
-                        min={600}
-                        max={3500}
-                        value={playerElo}
-                        onChange={(e) => setPlayerElo(Number(e.target.value))}
-                        className={`${inputClass} bg-[#090B0E] font-mono font-bold`}
-                      />
-                    </div>
-
-                    <div className="sm:col-span-12 pt-1">
-                      <label className="block font-semibold text-[#9BA7B8] mb-1.5">
-                        Ma couleur de pièces
-                      </label>
-                      <div className="grid grid-cols-2 gap-3">
-                        <button
-                          type="button"
-                          onClick={() => setPlayerColor('White')}
-                          className={`flex items-center justify-center gap-2.5 py-3 px-4 rounded-xl border font-bold transition-all cursor-pointer ${
-                            playerColor === 'White'
-                              ? 'bg-[#F3F5F8] text-[#090B0E] border-white'
-                              : 'bg-[#090B0E] text-[#9BA7B8] border-[#242C3B] hover:text-white'
-                          }`}
-                        >
-                          <span className="text-xl leading-none">♔</span>
-                          <span className="text-sm">Blancs</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setPlayerColor('Black')}
-                          className={`flex items-center justify-center gap-2.5 py-3 px-4 rounded-xl border font-bold transition-all cursor-pointer ${
-                            playerColor === 'Black'
-                              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/60'
-                              : 'bg-[#090B0E] text-[#9BA7B8] border-[#242C3B] hover:text-white'
-                          }`}
-                        >
-                          <span className="text-xl leading-none">♚</span>
-                          <span className="text-sm">Noirs</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* ÉTAPE 2 : ADVERSAIRE & SES INFOS */}
-              {modalStep === 2 && (
-                <div className="p-4 bg-[#171C26] border border-[#202734] rounded-xl space-y-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="text-xs font-semibold text-[#F3F5F8] flex items-center gap-1.5">
-                      <UserCheck className="w-3.5 h-3.5 text-emerald-400" />
-                      2. Adversaire & Fédération
-                    </div>
-                    {opponentId && (
-                      <IconButton
-                        variant="danger"
-                        size="xs"
-                        label="Délier ce joueur"
-                        onClick={() => {
-                          setOpponentId('');
-                          setOpponentName('');
-                          setOpponentNameUncertain(false);
-                          setOpponentFideId('');
-                          setOpponentFfeId('');
-                          setOpponentTitle('None');
-                          setOpponentElo(1600);
-                          setOpponentEloUnknown(false);
-                        }}
-                      >
-                        <Unlink className="w-3.5 h-3.5" />
-                      </IconButton>
-                    )}
-                  </div>
-
-                  {sortedOpponents.length > 0 && (
-                    <div>
-                      <label className="block text-[11px] font-semibold text-[#9BA7B8] mb-1">
-                        Choisir parmi vos adversaires enregistrés (A → Z)
-                      </label>
-                      <select
-                        value={opponentId}
-                        onChange={(e) => {
-                          const found = opponents.find(
-                            (o) => o.id === e.target.value
-                          );
-                          if (found) {
-                            linkOpponentFields(found);
-                          } else {
-                            setOpponentId('');
-                          }
-                        }}
-                        className={`${inputClass} bg-[#090B0E]`}
-                      >
-                        <option value="">
-                          -- Sélectionner un joueur existant --
-                        </option>
-                        {sortedOpponents.map((o) => (
-                          <option key={o.id} value={o.id}>
-                            {formatPlayerNameLastFirst(
-                              o.name,
-                              o.isNameUncertain
-                            )}{' '}
-                            (Std:{' '}
-                            {o.isStandardEloUnknown
-                              ? '?'
-                              : o.standardElo || o.elo}
-                            )
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-1">
-                    <div className="sm:col-span-6">
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="font-semibold text-[#9BA7B8]">
-                          NOM, Prénom *
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setOpponentNameUncertain(!opponentNameUncertain)
-                          }
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
-                            opponentNameUncertain
-                              ? 'bg-[#D4A853]/20 text-[#D4A853] border-[#D4A853]/50'
-                              : 'bg-[#090B0E] text-[#9BA7B8] border-[#242C3B]'
-                          }`}
-                        >
-                          <HelpCircle className="w-3 h-3" />?
-                        </button>
-                      </div>
-                      <input
-                        type="text"
-                        value={opponentName}
-                        onChange={(e) => {
-                          setOpponentName(e.target.value);
-                          setStepError(null);
-                          const m = opponents.find(
-                            (o) =>
-                              stripQuestionMarkFromName(o.name).toLowerCase() ===
-                              stripQuestionMarkFromName(
-                                e.target.value
-                              ).toLowerCase()
-                          );
-                          if (m) linkOpponentFields(m);
-                        }}
-                        placeholder="Ex: VANDENBERGHE, Lucas"
-                        required={!opponentNameUncertain}
-                        className={`${inputClass} bg-[#090B0E]`}
-                      />
-                    </div>
-
-                    <div className="sm:col-span-3">
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="font-semibold text-[#9BA7B8]">
-                          Son Elo
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setOpponentEloUnknown(!opponentEloUnknown)
-                          }
-                          className={`px-1.5 py-0.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
-                            opponentEloUnknown
-                              ? 'bg-[#D4A853]/20 text-[#D4A853] border-[#D4A853]/50'
-                              : 'bg-[#090B0E] text-[#9BA7B8] border-[#242C3B]'
-                          }`}
-                        >
-                          ?
-                        </button>
-                      </div>
-                      {opponentEloUnknown ? (
-                        <div className="w-full px-3 py-2 font-mono font-bold bg-[#090B0E] border border-[#242C3B] text-[#D4A853] rounded-xl text-center">
-                          ?
-                        </div>
-                      ) : (
-                        <input
-                          type="number"
-                          min={600}
-                          max={3500}
-                          value={opponentElo}
-                          onChange={(e) =>
-                            setOpponentElo(Number(e.target.value))
-                          }
-                          required
-                          className={`${inputClass} bg-[#090B0E] font-mono font-bold`}
-                        />
-                      )}
-                    </div>
-
-                    <div className="sm:col-span-3">
-                      <label className="block font-semibold text-[#9BA7B8] mb-1">
-                        Titre FIDE
-                      </label>
-                      <select
-                        value={opponentTitle}
-                        onChange={(e) =>
-                          setOpponentTitle(e.target.value as FideTitle)
-                        }
-                        className={`${inputClass} bg-[#090B0E] font-mono`}
-                      >
-                        {FIDE_TITLES.map((t) => (
-                          <option key={t} value={t}>
-                            {t === 'None' ? 'Aucun' : t}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="sm:col-span-4">
-                      <label className="block font-semibold text-[#9BA7B8] mb-1">
-                        ID FIDE
-                      </label>
-                      <input
-                        type="text"
-                        value={opponentFideId}
-                        onChange={(e) =>
-                          setOpponentFideId(
-                            e.target.value.replace(/[^0-9]/g, '')
-                          )
-                        }
-                        placeholder="65104823"
-                        className={`${inputClass} bg-[#090B0E] font-mono`}
-                      />
-                    </div>
-
-                    <div className="sm:col-span-4">
-                      <label className="block font-semibold text-[#9BA7B8] mb-1">
-                        ID FFE
-                      </label>
-                      <input
-                        type="text"
-                        value={opponentFfeId}
-                        onChange={(e) =>
-                          setOpponentFfeId(e.target.value.toUpperCase())
-                        }
-                        placeholder="K59412"
-                        className={`${inputClass} bg-[#090B0E] font-mono uppercase`}
-                      />
-                    </div>
-
-                    <div className="sm:col-span-4">
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="font-semibold text-[#9BA7B8]">
-                          Fédération
-                        </label>
-                        <FederationFlag code={opponentFederation} size="xs" />
-                      </div>
-                      <input
-                        type="text"
-                        maxLength={4}
-                        value={opponentFederation}
-                        onChange={(e) =>
-                          setOpponentFederation(e.target.value.toUpperCase())
-                        }
-                        placeholder="FRA ou FIDE"
-                        className={`${inputClass} bg-[#090B0E] font-mono uppercase`}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Fédérations rapides */}
-                  <div className="pt-1">
-                    <div className="text-[11px] font-semibold text-[#697588] mb-1.5">
-                      Fédérations courantes :
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {POPULAR_FEDERATIONS.slice(0, 8).map((fed) => {
-                        const active = opponentFederation === fed.code;
-                        return (
-                          <button
-                            key={fed.code}
-                            type="button"
-                            onClick={() => setOpponentFederation(fed.code)}
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
-                              active
-                                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/50'
-                                : 'bg-[#090B0E] text-[#9BA7B8] border-[#242C3B] hover:text-white'
-                            }`}
-                          >
-                            <FederationFlag code={fed.code} size="xs" />
-                            <span>{fed.code}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* ÉTAPE 3 : RÉSULTAT, FIN DE PARTIE & VARIATION ELO */}
-              {modalStep === 3 && (
-                <div className="p-4 bg-[#171C26] border border-[#202734] rounded-xl space-y-4">
-                  <div className="text-xs font-semibold text-[#F3F5F8] flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-                    3. Score & Calcul FIDE
-                  </div>
-
-                  <div>
-                    <div className="text-xs font-semibold text-[#9BA7B8] mb-2">
-                      Résultat de la partie (par rapport à vous) :
-                    </div>
-                    <div className="grid grid-cols-3 gap-3">
-                      <button
-                        type="button"
-                        onClick={() => setMyScore(1)}
-                        className={`py-3.5 px-4 rounded-xl border font-bold text-center transition-all cursor-pointer ${
-                          myScore === 1
-                            ? 'bg-emerald-500 text-[#06130E] border-emerald-400'
-                            : 'bg-[#090B0E] text-emerald-400 border-[#242C3B]'
-                        }`}
-                      >
-                        <div className="text-sm font-bold">1 · Victoire</div>
-                        <div className="text-[11px] opacity-80 mt-0.5 font-mono">
-                          {playerColor === 'White' ? '1-0' : '0-1'}
-                        </div>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setMyScore(0.5)}
-                        className={`py-3.5 px-4 rounded-xl border font-bold text-center transition-all cursor-pointer ${
-                          myScore === 0.5
-                            ? 'bg-[#D4A853] text-[#141007] border-[#E5C178]'
-                            : 'bg-[#090B0E] text-[#D4A853] border-[#242C3B]'
-                        }`}
-                      >
-                        <div className="text-sm font-bold">½ · Nulle</div>
-                        <div className="text-[11px] opacity-80 mt-0.5 font-mono">
-                          1/2 - 1/2
-                        </div>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setMyScore(0)}
-                        className={`py-3.5 px-4 rounded-xl border font-bold text-center transition-all cursor-pointer ${
-                          myScore === 0
-                            ? 'bg-rose-500 text-white border-rose-400'
-                            : 'bg-[#090B0E] text-rose-400 border-[#242C3B]'
-                        }`}
-                      >
-                        <div className="text-sm font-bold">0 · Défaite</div>
-                        <div className="text-[11px] opacity-80 mt-0.5 font-mono">
-                          {playerColor === 'White' ? '0-1' : '1-0'}
-                        </div>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Bloc calcul Elo */}
-                  <div className="p-4 bg-[#0D1016] border border-[#202734] rounded-xl space-y-3">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#202734] pb-2.5">
-                      <div>
-                        <div className="font-semibold text-[#F3F5F8] text-sm">
-                          Variation FIDE calculée
-                        </div>
-                        <div className="text-[11px] text-[#9BA7B8] font-mono">
-                          {isFriendlyMode
-                            ? 'Mode amical : variation nulle (0)'
-                            : opponentEloUnknown
-                            ? 'Adversaire non classé (?) : aucune variation'
-                            : `Δ = K(${kFactorUsed}) × (S(${myScore}) - Pe(${expectedScore.toFixed(3)}))`}
-                        </div>
-                      </div>
-
-                      {!isFriendlyMode && !opponentEloUnknown && (
-                        <IconButton
-                          variant={isManualEloOverride ? 'gold' : 'surface'}
-                          size="sm"
-                          label={
-                            isManualEloOverride
-                              ? 'Revenir au calcul automatique FIDE'
-                              : 'Saisir manuellement la variation'
-                          }
-                          onClick={() => {
-                            if (isManualEloOverride) {
-                              setIsManualEloOverride(false);
-                              setManualEloChange('');
-                            } else {
-                              setIsManualEloOverride(true);
-                              setManualEloChange(
-                                computedEloDelta >= 0
-                                  ? `+${computedEloDelta.toFixed(1)}`
-                                  : computedEloDelta.toFixed(1)
-                              );
-                            }
-                          }}
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                        </IconButton>
-                      )}
-                    </div>
-
-                    <div className="flex items-center justify-between pt-1">
-                      <span className="text-xs text-[#9BA7B8] font-semibold">
-                        Variation enregistrée :
-                      </span>
-                      {isManualEloOverride ? (
-                        <input
-                          type="text"
-                          value={manualEloChange}
-                          onChange={(e) => setManualEloChange(e.target.value)}
-                          placeholder="+5.0 ou -3.2"
-                          className="w-28 px-2.5 py-1 text-center font-mono font-bold text-sm border border-[#D4A853] rounded-lg bg-[#090B0E] text-[#F3F5F8] focus:outline-none"
-                        />
-                      ) : (
-                        <span
-                          className={`font-mono text-base font-bold ${
-                            effectiveEloDelta >= 0
-                              ? 'text-emerald-400'
-                              : 'text-rose-400'
-                          }`}
-                        >
-                          {effectiveEloDelta >= 0
-                            ? `+${effectiveEloDelta.toFixed(1)}`
-                            : effectiveEloDelta.toFixed(1)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Ouverture */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                    <div>
-                      <label className="block font-semibold text-[#9BA7B8] mb-1">
-                        Catalogue ECO
-                      </label>
-                      <select
-                        value=""
-                        onChange={(e) => {
-                          const found = ECO_OPENINGS_CATALOG.find(
-                            (o) => o.eco === e.target.value
-                          );
-                          if (found) {
-                            setEcoCode(found.eco);
-                            setOpeningName(found.name);
-                          }
-                        }}
-                        className={`${inputClass} bg-[#090B0E]`}
-                      >
-                        <option value="">-- Préréglages ECO --</option>
-                        {ECO_OPENINGS_CATALOG.map((o) => (
-                          <option key={o.eco} value={o.eco}>
-                            {o.eco} - {o.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block font-semibold text-[#9BA7B8] mb-1">
-                        Nom de l'ouverture
-                      </label>
-                      <input
-                        type="text"
-                        value={openingName}
-                        onChange={(e) => setOpeningName(e.target.value)}
-                        placeholder="Ex: Défense Sicilienne, Najdorf"
-                        className={`${inputClass} bg-[#090B0E]`}
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* ÉTAPE 4 : PGN, CHESS.COM & RÉCAPITULATIF */}
-              {modalStep === 4 && (
-                <div className="space-y-4 pt-1">
-                  <div className="p-4 bg-[#171C26] border border-[#202734] rounded-xl space-y-3">
-                    <div className="text-xs font-semibold text-[#F3F5F8] flex items-center gap-1.5">
-                      <FileText className="w-3.5 h-3.5 text-[#D4A853]" />
-                      4. PGN, analyse & Vérification
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="font-semibold text-[#9BA7B8]">
-                            PGN de la partie
-                          </label>
-                          <IconButton
-                            variant="ghost"
-                            size="xs"
-                            label="Coller depuis le presse-papier"
-                            onClick={async () => {
-                              try {
-                                const text =
-                                  await navigator.clipboard?.readText();
-                                if (text) setPgn(text);
-                              } catch {}
-                            }}
-                          >
-                            <ClipboardPaste className="w-3.5 h-3.5" />
-                          </IconButton>
-                        </div>
-                        <textarea
-                          rows={3}
-                          value={pgn}
-                          onChange={(e) => setPgn(e.target.value)}
-                          placeholder="1. e4 c5 2. Nf3 d6 3. d4 cxd4..."
-                          className={`${inputClass} bg-[#090B0E] font-mono`}
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block font-semibold text-[#9BA7B8] mb-1">
-                          Notes personnelles
-                        </label>
-                        <textarea
-                          rows={3}
-                          value={keyMomentNote}
-                          onChange={(e) => setKeyMomentNote(e.target.value)}
-                          placeholder="Idées d'ouverture, tactiques manquées..."
-                          className={`${inputClass} bg-[#090B0E]`}
-                        />
-                      </div>
-
-                      <div className="sm:col-span-2">
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="font-semibold text-[#9BA7B8]">
-                            Lien d'analyse Chess.com
-                          </label>
-                          {chessComUrl && (
-                            <a
-                              href={chessComUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              aria-label="Tester le lien"
-                              data-tooltip="Tester le lien"
-                              className="text-[#D4A853] hover:text-white inline-flex items-center gap-1"
-                            >
-                              <ExternalLink className="w-3.5 h-3.5" />
-                            </a>
-                          )}
-                        </div>
-                        <input
-                          type="url"
-                          value={chessComUrl}
-                          onChange={(e) => setChessComUrl(e.target.value)}
-                          placeholder="https://www.chess.com/analysis/..."
-                          className={`${inputClass} bg-[#090B0E] font-mono`}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Fiche récapitulative finale */}
-                  <div className="p-4 bg-[#0D1016] border border-[#242C3B] rounded-xl space-y-3">
-                    <div className="text-[11px] font-mono font-semibold text-emerald-400">
-                      Vérification finale · Aucune sauvegarde automatique
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div>
-                        <div className="text-base font-bold flex items-center gap-2 text-[#F3F5F8]">
-                          <span>
-                            {playerColor === 'White' ? '♔ Blancs' : '♚ Noirs'}
-                          </span>
-                          <span className="text-[#697588]">vs</span>
-                          <span className="text-[#D4A853] inline-flex items-center gap-1.5">
-                            <FederationFlag
-                              code={opponentFederation || 'FRA'}
-                              size="xs"
-                            />
-                            <span>
-                              {opponentTitle !== 'None'
-                                ? `[${opponentTitle}] `
-                                : ''}
-                              {formatPlayerNameLastFirst(
-                                opponentName ||
-                                  (opponentNameUncertain
-                                    ? 'INCONNU'
-                                    : 'Adversaire')
-                              )}
-                            </span>
-                          </span>
-                          {opponentNameUncertain && (
-                            <span className="text-xs font-mono text-[#D4A853]">
-                              (?)
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-xs text-[#9BA7B8] mt-1 font-mono">
-                          {tournamentId === FREE_GAME_TOURNAMENT_ID
-                            ? 'Partie libre'
-                            : tournaments.find((t) => t.id === tournamentId)
-                                ?.name || 'Tournoi'}{' '}
-                          · Ronde {round} · {timeControl} · {datePlayed}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-3 shrink-0 font-mono">
-                        <span
-                          className={`text-sm font-bold ${
-                            myScore === 1
-                              ? 'text-emerald-400'
-                              : myScore === 0.5
-                              ? 'text-[#D4A853]'
-                              : 'text-rose-400'
-                          }`}
-                        >
-                          {myScore === 1
-                            ? '1 · Victoire'
-                            : myScore === 0.5
-                            ? '½ · Nulle'
-                            : '0 · Défaite'}
-                        </span>
-
-                        {!isFriendlyMode && (
-                          <span
-                            className={`text-sm font-bold ${
-                              effectiveEloDelta >= 0
-                                ? 'text-emerald-400'
-                                : 'text-rose-400'
-                            }`}
-                          >
-                            ({effectiveEloDelta >= 0
-                              ? `+${effectiveEloDelta.toFixed(1)}`
-                              : effectiveEloDelta.toFixed(1)}
-                            )
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Barre de navigation Stepper (Icônes uniquement) */}
-              <div className="flex items-center justify-between pt-4 border-t border-[#202734]">
-                <div>
-                  {modalStep > 1 && (
-                    <IconButton
-                      variant="surface"
-                      size="md"
-                      label="Étape précédente"
-                      onClick={() => {
-                        setStepError(null);
-                        setModalStep((s) => (s - 1) as 1 | 2 | 3);
-                      }}
-                    >
-                      <ArrowLeft className="w-4 h-4" />
-                    </IconButton>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <IconButton
-                    variant="ghost"
-                    size="md"
-                    label="Annuler"
-                    onClick={() => setIsModalOpen(false)}
-                  >
-                    <X className="w-4 h-4" />
-                  </IconButton>
-
-                  {modalStep < 4 ? (
-                    <IconButton
-                      variant="surface"
-                      size="md"
-                      label="Étape suivante"
-                      onClick={() => {
-                        if (
-                          modalStep === 2 &&
-                          !opponentName.trim() &&
-                          !opponentNameUncertain
-                        ) {
-                          setStepError(
-                            "Veuillez renseigner le nom de l'adversaire ou cocher Nom incertain (?)."
-                          );
-                          return;
-                        }
-                        setStepError(null);
-                        setModalStep((s) => (s + 1) as 2 | 3 | 4);
-                      }}
-                    >
-                      <ArrowRight className="w-4 h-4" />
-                    </IconButton>
-                  ) : (
-                    <IconButton
-                      variant="primary"
-                      size="lg"
-                      label={
-                        isSubmitting
-                          ? 'Enregistrement en cours...'
-                          : 'Confirmer et enregistrer la partie'
-                      }
-                      disabled={isSubmitting || !canConfirmSave}
-                      onClick={() => handleSubmit()}
-                    >
-                      <Check className="w-5 h-5" />
-                    </IconButton>
-                  )}
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* MODALE UNIFIÉE DE SAISIE INTELLIGENTE DE PARTIE */}
+      <SmartGameEntryModal
+        isOpen={isEntryModalOpen}
+        editingGame={editingGame}
+        defaultTournamentId={selectedTournamentFilter || undefined}
+        defaultRound={defaultRoundForNew}
+        tournaments={tournaments}
+        opponents={opponents}
+        profile={profile}
+        isFriendlyMode={isFriendlyMode}
+        onClose={() => {
+          setIsEntryModalOpen(false);
+          setEditingGame(null);
+        }}
+        onSave={onSaveGame}
+      />
 
       {/* MODALE DE CONFIRMATION DE SUPPRESSION D'UNE PARTIE (A2F strict pour parties classées FIDE) */}
       {isFriendlyMode ? (

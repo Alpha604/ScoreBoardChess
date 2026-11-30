@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MonthlyRatingRecord } from '../types/fide';
 import { formatPeriodLabel } from '../utils/fideMath';
 
@@ -11,6 +11,8 @@ interface EloEvolutionChartProps {
     blitz: boolean;
   };
 }
+
+type RangeFilter = '6M' | '1Y' | '2Y' | 'ALL';
 
 function buildSmoothPath(points: { x: number; y: number }[]): string {
   if (points.length === 0) return '';
@@ -36,11 +38,14 @@ export const EloEvolutionChart: React.FC<EloEvolutionChartProps> = ({
   showCadences,
 }) => {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [rangeFilter, setRangeFilter] = useState<RangeFilter>('ALL');
   const [visibleCadences, setVisibleCadences] = useState({
     standard: showCadences?.standard ?? true,
     rapid: showCadences?.rapid ?? true,
     blitz: showCadences?.blitz ?? true,
   });
+
+  const svgRef = useRef<SVGSVGElement | null>(null);
 
   useEffect(() => {
     if (showCadences) {
@@ -48,20 +53,43 @@ export const EloEvolutionChart: React.FC<EloEvolutionChartProps> = ({
     }
   }, [showCadences]);
 
-  const sorted = useMemo(() => {
+  const sortedAll = useMemo(() => {
     return [...records].sort((a, b) => a.period.localeCompare(b.period));
   }, [records]);
 
+  const sorted = useMemo(() => {
+    if (rangeFilter === '6M') return sortedAll.slice(-6);
+    if (rangeFilter === '1Y') return sortedAll.slice(-12);
+    if (rangeFilter === '2Y') return sortedAll.slice(-24);
+    return sortedAll;
+  }, [sortedAll, rangeFilter]);
+
+  useEffect(() => {
+    setHoveredIndex(null);
+  }, [rangeFilter, sorted.length]);
+
+  const periodTelemetry = useMemo(() => {
+    if (sorted.length === 0) return null;
+    const stdVals = sorted.map((r) => r.standardElo);
+    const maxStd = Math.max(...stdVals);
+    const minStd = Math.min(...stdVals);
+    const firstStd = stdVals[0];
+    const lastStd = stdVals[stdVals.length - 1];
+    const netPeriod = Math.round((lastStd - firstStd) * 10) / 10;
+    const gapToTarget = targetElo - lastStd;
+    return { maxStd, minStd, netPeriod, gapToTarget };
+  }, [sorted, targetElo]);
+
   if (sorted.length === 0) {
     return (
-      <div className="h-64 flex items-center justify-center border border-dashed border-[#242C3B] rounded-xl bg-[#0D1016] text-sm font-medium text-[#8F9CB0]">
+      <div className="h-64 flex items-center justify-center border border-dashed border-[#263040] rounded-xl bg-[#0D1015] text-sm font-medium text-[#94A3B8]">
         Aucun relevé mensuel FIDE enregistré pour le moment.
       </div>
     );
   }
 
-  const width = 880;
-  const height = 315;
+  const width = 920;
+  const height = 325;
   const padLeft = 56;
   const padRight = 28;
   const padTop = 26;
@@ -114,7 +142,9 @@ export const EloEvolutionChart: React.FC<EloEvolutionChartProps> = ({
   );
 
   const activeRecord =
-    hoveredIndex !== null ? sorted[hoveredIndex] : sorted[sorted.length - 1];
+    hoveredIndex !== null && sorted[hoveredIndex]
+      ? sorted[hoveredIndex]
+      : sorted[sorted.length - 1];
 
   const toggleCadence = (key: 'standard' | 'rapid' | 'blitz') => {
     setVisibleCadences((prev) => {
@@ -126,55 +156,104 @@ export const EloEvolutionChart: React.FC<EloEvolutionChartProps> = ({
     });
   };
 
+  const handlePointerScrub = (clientX: number) => {
+    const svg = svgRef.current;
+    if (!svg || sorted.length === 0) return;
+    const rect = svg.getBoundingClientRect();
+    const relX = ((clientX - rect.left) / rect.width) * width;
+    const clamped = Math.max(padLeft, Math.min(width - padRight, relX));
+    const ratio = (clamped - padLeft) / Math.max(1, plotW);
+    const idx = Math.round(ratio * (sorted.length - 1));
+    setHoveredIndex(Math.max(0, Math.min(sorted.length - 1, idx)));
+  };
+
   return (
-    <div className="flex flex-col gap-4">
-      {/* Barre de télémétrie & filtres de courbes sans boîtes imbriquées */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-[#202734] text-xs">
-        <div className="flex flex-wrap items-center gap-2.5 text-[#9BA7B8]">
-          <span className="font-display font-semibold text-[#F3F5F8] text-base">
+    <div className="flex flex-col gap-3.5">
+      {/* Barre supérieure : Période inspectée + Sélecteur de fenêtre temporelle */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#222A36] text-xs">
+        <div className="flex flex-wrap items-center gap-2.5 text-[#94A3B8]">
+          <span className="font-display font-bold text-[#F1F5F9] text-base">
             {formatPeriodLabel(activeRecord.period)}
           </span>
-          <span className="text-[#3A4558]" aria-hidden="true">
+          <span className="text-[#334155]" aria-hidden="true">
             ·
           </span>
-          <span className="font-mono tabular-nums">
+          <span className="font-mono tabular-nums text-[#CBD5E1]">
             {activeRecord.standardGamesCount} partie
-            {activeRecord.standardGamesCount > 1 ? 's' : ''} FIDE
+            {activeRecord.standardGamesCount > 1 ? 's' : ''} Std
           </span>
-          {activeRecord.notes && (
+          {periodTelemetry && (
             <>
-              <span className="text-[#3A4558]" aria-hidden="true">
+              <span className="text-[#334155]" aria-hidden="true">
                 ·
               </span>
-              <span className="text-[#CBD5E1] truncate max-w-md">
-                {activeRecord.notes}
+              <span className="font-mono tabular-nums text-[#94A3B8]">
+                Pic <strong className="text-[#F1F5F9]">{periodTelemetry.maxStd}</strong> · Plancher{' '}
+                <strong className="text-[#CBD5E1]">{periodTelemetry.minStd}</strong>
+              </span>
+              <span className="text-[#334155]" aria-hidden="true">
+                ·
+              </span>
+              <span
+                className={`font-mono tabular-nums font-bold ${
+                  periodTelemetry.netPeriod >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                }`}
+              >
+                {periodTelemetry.netPeriod >= 0
+                  ? `+${periodTelemetry.netPeriod}`
+                  : periodTelemetry.netPeriod}{' '}
+                pts sur la fenêtre
               </span>
             </>
           )}
         </div>
 
+        <div className="flex items-center gap-1 p-0.5 rounded-lg bg-[#0D1015] border border-[#222A36] font-mono text-[11px]">
+          {(['6M', '1Y', '2Y', 'ALL'] as RangeFilter[]).map((key) => {
+            const label =
+              key === '6M' ? '6M' : key === '1Y' ? '1A' : key === '2Y' ? '2A' : 'Tout';
+            const active = rangeFilter === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setRangeFilter(key)}
+                className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#E5A93C] text-[#07090C]'
+                    : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Sélecteurs de courbes avec valeurs en direct */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums text-xs">
           <button
             type="button"
             onClick={() => toggleCadence('standard')}
             className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all cursor-pointer ${
               visibleCadences.standard
-                ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-300'
-                : 'bg-[#0D1016] border-[#202734] text-[#697588] opacity-60'
+                ? 'bg-emerald-500/12 border-emerald-500/40 text-emerald-300'
+                : 'bg-[#0D1015] border-[#222A36] text-[#64748B] opacity-60'
             }`}
           >
-            <span className="w-2 h-2 rounded-full bg-emerald-400" />
+            <span className="w-2 h-2 rounded-xs bg-emerald-400" />
             <span>Classique {activeRecord.standardElo}</span>
             {(activeRecord.standardPlayed ??
-              (activeRecord.standardGamesCount > 0 ||
-                activeRecord.standardDelta !== 0)) && (
+              (activeRecord.standardGamesCount > 0 || activeRecord.standardDelta !== 0)) && (
               <span
                 className={
                   activeRecord.standardDelta > 0
-                    ? 'text-emerald-300'
+                    ? 'text-emerald-300 font-bold'
                     : activeRecord.standardDelta < 0
-                    ? 'text-rose-400'
-                    : 'text-[#697588]'
+                    ? 'text-rose-400 font-bold'
+                    : 'text-[#64748B]'
                 }
               >
                 {activeRecord.standardDelta > 0
@@ -189,22 +268,21 @@ export const EloEvolutionChart: React.FC<EloEvolutionChartProps> = ({
             onClick={() => toggleCadence('rapid')}
             className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all cursor-pointer ${
               visibleCadences.rapid
-                ? 'bg-[#D4A853]/12 border-[#D4A853]/40 text-[#E5C178]'
-                : 'bg-[#0D1016] border-[#202734] text-[#697588] opacity-60'
+                ? 'bg-[#E5A93C]/12 border-[#E5A93C]/45 text-[#F5CC7B]'
+                : 'bg-[#0D1015] border-[#222A36] text-[#64748B] opacity-60'
             }`}
           >
-            <span className="w-2 h-2 rounded-full bg-[#D4A853]" />
+            <span className="w-2 h-2 rounded-xs bg-[#E5A93C]" />
             <span>Rapide {activeRecord.rapidElo}</span>
             {(activeRecord.rapidPlayed ||
-              (activeRecord.rapidDelta !== undefined &&
-                activeRecord.rapidDelta !== 0)) && (
+              (activeRecord.rapidDelta !== undefined && activeRecord.rapidDelta !== 0)) && (
               <span
                 className={
                   (activeRecord.rapidDelta ?? 0) > 0
-                    ? 'text-emerald-300'
+                    ? 'text-emerald-300 font-bold'
                     : (activeRecord.rapidDelta ?? 0) < 0
-                    ? 'text-rose-400'
-                    : 'text-[#697588]'
+                    ? 'text-rose-400 font-bold'
+                    : 'text-[#64748B]'
                 }
               >
                 {(activeRecord.rapidDelta ?? 0) > 0
@@ -219,22 +297,21 @@ export const EloEvolutionChart: React.FC<EloEvolutionChartProps> = ({
             onClick={() => toggleCadence('blitz')}
             className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all cursor-pointer ${
               visibleCadences.blitz
-                ? 'bg-sky-500/10 border-sky-400/35 text-sky-300'
-                : 'bg-[#0D1016] border-[#202734] text-[#697588] opacity-60'
+                ? 'bg-sky-500/12 border-sky-400/40 text-sky-300'
+                : 'bg-[#0D1015] border-[#222A36] text-[#64748B] opacity-60'
             }`}
           >
-            <span className="w-2 h-2 rounded-full bg-sky-400" />
+            <span className="w-2 h-2 rounded-xs bg-sky-400" />
             <span>Blitz {activeRecord.blitzElo}</span>
             {(activeRecord.blitzPlayed ||
-              (activeRecord.blitzDelta !== undefined &&
-                activeRecord.blitzDelta !== 0)) && (
+              (activeRecord.blitzDelta !== undefined && activeRecord.blitzDelta !== 0)) && (
               <span
                 className={
                   (activeRecord.blitzDelta ?? 0) > 0
-                    ? 'text-emerald-300'
+                    ? 'text-emerald-300 font-bold'
                     : (activeRecord.blitzDelta ?? 0) < 0
-                    ? 'text-rose-400'
-                    : 'text-[#697588]'
+                    ? 'text-rose-400 font-bold'
+                    : 'text-[#64748B]'
                 }
               >
                 {(activeRecord.blitzDelta ?? 0) > 0
@@ -244,28 +321,39 @@ export const EloEvolutionChart: React.FC<EloEvolutionChartProps> = ({
             )}
           </button>
         </div>
+
+        {activeRecord.notes && (
+          <div className="text-xs text-[#CBD5E1] truncate max-w-md font-sans">
+            Note : {activeRecord.notes}
+          </div>
+        )}
       </div>
 
-      {/* Graphique SVG monotone lissé */}
-      <div className="relative w-full overflow-x-auto">
+      {/* Graphique SVG usiné avec scrub pointeur/doigt */}
+      <div className="relative w-full overflow-x-auto bg-[#0D1015] border border-[#222A36] rounded-xl p-2 sm:p-3">
         <svg
+          ref={svgRef}
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-auto min-w-[580px] select-none"
+          className="w-full h-auto min-w-[560px] select-none touch-pan-y"
           onMouseLeave={() => setHoveredIndex(null)}
+          onPointerMove={(e) => {
+            if (e.pointerType === 'touch') return;
+            handlePointerScrub(e.clientX);
+          }}
+          onPointerDown={(e) => handlePointerScrub(e.clientX)}
         >
           <defs>
             <linearGradient id="standardAreaGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#10B981" stopOpacity="0.24" />
-              <stop offset="85%" stopColor="#10B981" stopOpacity="0.02" />
+              <stop offset="0%" stopColor="#10B981" stopOpacity="0.26" />
+              <stop offset="85%" stopColor="#10B981" stopOpacity="0.03" />
               <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
             </linearGradient>
             <linearGradient id="rapidAreaGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#D4A853" stopOpacity="0.14" />
-              <stop offset="100%" stopColor="#D4A853" stopOpacity="0" />
+              <stop offset="0%" stopColor="#E5A93C" stopOpacity="0.16" />
+              <stop offset="100%" stopColor="#E5A93C" stopOpacity="0" />
             </linearGradient>
           </defs>
 
-          {/* Lignes de grille horizontales */}
           {gridLevels.map((lvl) => {
             const y = getY(lvl);
             return (
@@ -276,14 +364,14 @@ export const EloEvolutionChart: React.FC<EloEvolutionChartProps> = ({
                   x2={width - padRight}
                   y2={y}
                   stroke="#1E2532"
-                  strokeDasharray="3 5"
+                  strokeDasharray="3 4"
                   strokeWidth="1"
                 />
                 <text
                   x={padLeft - 12}
                   y={y + 4}
                   textAnchor="end"
-                  className="fill-[#697588] font-mono text-[11px] font-medium"
+                  className="fill-[#64748B] font-mono text-[11px] font-medium"
                 >
                   {lvl}
                 </text>
@@ -291,7 +379,6 @@ export const EloEvolutionChart: React.FC<EloEvolutionChartProps> = ({
             );
           })}
 
-          {/* Ligne d'objectif Elo */}
           {targetElo >= minElo && targetElo <= maxElo && (
             <g>
               <line
@@ -299,58 +386,49 @@ export const EloEvolutionChart: React.FC<EloEvolutionChartProps> = ({
                 y1={getY(targetElo)}
                 x2={width - padRight}
                 y2={getY(targetElo)}
-                stroke="#D4A853"
+                stroke="#E5A93C"
                 strokeDasharray="6 4"
                 strokeWidth="1.25"
-                opacity="0.65"
+                opacity="0.7"
               />
               <text
                 x={width - padRight - 4}
                 y={getY(targetElo) - 7}
                 textAnchor="end"
-                className="fill-[#D4A853] font-mono text-[11px] font-semibold"
+                className="fill-[#E5A93C] font-mono text-[11px] font-semibold"
               >
                 Objectif {targetElo}
               </text>
             </g>
           )}
 
-          {/* Courbe Blitz */}
           {visibleCadences.blitz && (
             <path
               d={buildSmoothPath(blitzPoints)}
               fill="none"
-              stroke="#60A5FA"
+              stroke="#38BDF8"
               strokeWidth="2"
               strokeDasharray="5 4"
               strokeLinecap="round"
             />
           )}
 
-          {/* Courbe Rapide */}
           {visibleCadences.rapid && (
             <>
-              <path
-                d={buildAreaFromPoints(rapidPoints)}
-                fill="url(#rapidAreaGrad)"
-              />
+              <path d={buildAreaFromPoints(rapidPoints)} fill="url(#rapidAreaGrad)" />
               <path
                 d={buildSmoothPath(rapidPoints)}
                 fill="none"
-                stroke="#D4A853"
+                stroke="#E5A93C"
                 strokeWidth="2.4"
                 strokeLinecap="round"
               />
             </>
           )}
 
-          {/* Courbe Classique */}
           {visibleCadences.standard && (
             <>
-              <path
-                d={buildAreaFromPoints(stdPoints)}
-                fill="url(#standardAreaGrad)"
-              />
+              <path d={buildAreaFromPoints(stdPoints)} fill="url(#standardAreaGrad)" />
               <path
                 d={buildSmoothPath(stdPoints)}
                 fill="none"
@@ -361,29 +439,24 @@ export const EloEvolutionChart: React.FC<EloEvolutionChartProps> = ({
             </>
           )}
 
-          {/* Curseur vertical laiton au survol */}
           {hoveredIndex !== null && (
             <line
               x1={getX(hoveredIndex)}
               y1={padTop}
               x2={getX(hoveredIndex)}
               y2={padTop + plotH}
-              stroke="#D4A853"
-              strokeOpacity="0.45"
+              stroke="#E5A93C"
+              strokeOpacity="0.55"
               strokeWidth="1.25"
               strokeDasharray="3 3"
             />
           )}
 
-          {/* Points et étiquettes de mois */}
           {sorted.map((r, i) => {
             const x = getX(i);
             const isHovered = hoveredIndex === i;
             const showLabel =
-              sorted.length <= 14 ||
-              i === 0 ||
-              i === sorted.length - 1 ||
-              i % 2 === 0;
+              sorted.length <= 14 || i === 0 || i === sorted.length - 1 || i % 2 === 0;
 
             return (
               <g key={r.id || r.period}>
@@ -394,8 +467,8 @@ export const EloEvolutionChart: React.FC<EloEvolutionChartProps> = ({
                     textAnchor="middle"
                     className={`font-mono text-[11px] ${
                       isHovered
-                        ? 'fill-[#D4A853] font-bold'
-                        : 'fill-[#697588] font-medium'
+                        ? 'fill-[#E5A93C] font-bold'
+                        : 'fill-[#64748B] font-medium'
                     }`}
                   >
                     {r.period}
@@ -407,7 +480,7 @@ export const EloEvolutionChart: React.FC<EloEvolutionChartProps> = ({
                     cx={x}
                     cy={getY(r.blitzElo)}
                     r={isHovered ? 5.5 : 3.25}
-                    className="fill-sky-400 stroke-[#11151C] stroke-2"
+                    className="fill-sky-400 stroke-[#0D1015] stroke-2"
                   />
                 )}
 
@@ -416,7 +489,7 @@ export const EloEvolutionChart: React.FC<EloEvolutionChartProps> = ({
                     cx={x}
                     cy={getY(r.rapidElo)}
                     r={isHovered ? 5.5 : 3.5}
-                    className="fill-[#D4A853] stroke-[#11151C] stroke-2"
+                    className="fill-[#E5A93C] stroke-[#0D1015] stroke-2"
                   />
                 )}
 
@@ -425,7 +498,7 @@ export const EloEvolutionChart: React.FC<EloEvolutionChartProps> = ({
                     cx={x}
                     cy={getY(r.standardElo)}
                     r={isHovered ? 6.5 : 4.25}
-                    className="fill-emerald-400 stroke-[#11151C] stroke-2"
+                    className="fill-emerald-400 stroke-[#0D1015] stroke-2"
                   />
                 )}
 

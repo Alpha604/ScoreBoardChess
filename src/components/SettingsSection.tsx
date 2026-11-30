@@ -294,7 +294,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
   const renderStatusBadge = (status: LedgerSyncStatus) => {
     if (status.state === 'syncing') {
       return (
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold text-[#D4A853]">
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold text-[#E5A93C]">
           <RefreshCw className="w-3.5 h-3.5 animate-spin" />
           Synchro...
         </span>
@@ -317,7 +317,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
       );
     }
     return (
-      <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold text-[#9BA7B8]">
+      <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold text-[#94A3B8]">
         <HardDrive className="w-3.5 h-3.5" />
         Cache prêt
       </span>
@@ -327,24 +327,24 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
   return (
     <div className="space-y-6">
       {/* En-tête de la page Paramètres */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#202734] pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#222A36] pb-4">
         <div>
-          <h1 className="font-display text-2xl sm:text-[26px] font-semibold tracking-tight text-[#F3F5F8]">
+          <h1 className="font-display text-2xl sm:text-[26px] font-bold uppercase tracking-tight text-[#F1F5F9]">
             Paramètres, Firebase Firestore & Sécurité
           </h1>
-          <p className="text-xs text-[#9BA7B8] mt-1">
+          <p className="text-xs text-[#94A3B8] mt-1">
             Synchronisation temps réel Cloud Firestore multi-appareils, coffre-fort anti-perte et import/export .JSON.
           </p>
         </div>
 
         <div className="inline-flex items-center gap-2 text-xs font-mono text-emerald-400 shrink-0">
-          <Flame className="w-4 h-4 text-[#D4A853]" />
+          <Flame className="w-4 h-4 text-[#E5A93C]" />
           <span>{firebaseUserEmail || firebaseUid}</span>
         </div>
       </div>
 
       {restoringNotice && (
-        <div className="p-4 bg-[#171C26] border border-emerald-500/40 rounded-2xl flex items-center justify-between gap-3 text-xs font-semibold text-emerald-300">
+        <div className="p-4 bg-[#181D27] border border-emerald-500/40 rounded-xl flex items-center justify-between gap-3 text-xs font-semibold text-emerald-300">
           <div className="flex items-center gap-2.5">
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>{restoringNotice}</span>
@@ -361,17 +361,17 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
       )}
 
       {/* BOUCLIER DE SÉCURITÉ, EXPORT & IMPORT .JSON */}
-      <div className="bg-[#11151C] border border-[#202734] rounded-2xl p-5 space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#202734] pb-4">
+      <div className="bg-[#12161E] border border-[#222A36] rounded-xl p-5 space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#222A36] pb-4">
           <div className="space-y-1">
             <div className="text-[11px] font-mono font-semibold text-emerald-400 flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5" />
               Coffre-fort & Protection Anti-Fausse Manip
             </div>
-            <h2 className="font-display text-lg font-semibold text-[#F3F5F8]">
+            <h2 className="font-display text-lg font-semibold text-[#F1F5F9]">
               État de sécurité de vos données
             </h2>
-            <p className="text-xs text-[#9BA7B8]">
+            <p className="text-xs text-[#94A3B8]">
               Snapshots automatiques avant suppression, file de secours hors-ligne, verrou lecture seule et sauvegarde/import JSON vérifié.
             </p>
           </div>
@@ -382,8 +382,8 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
               onClick={onToggleReadOnlyLock}
               className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                 isReadOnlyLock
-                  ? 'bg-[#D4A853]/15 border-[#D4A853]/45 text-[#D4A853]'
-                  : 'bg-[#171C26] hover:bg-[#202734] border-[#242C3B] text-[#CBD5E1]'
+                  ? 'bg-[#E5A93C]/15 border-[#E5A93C]/45 text-[#E5A93C]'
+                  : 'bg-[#181D27] hover:bg-[#222A36] border-[#263040] text-[#CBD5E1]'
               }`}
             >
               {isReadOnlyLock ? (
@@ -416,9 +416,9 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#171C26] hover:bg-[#202734] border border-[#242C3B] text-xs font-bold text-[#F3F5F8] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#181D27] hover:bg-[#222A36] border border-[#263040] text-xs font-bold text-[#F1F5F9] transition-colors cursor-pointer"
             >
-              <FileUp className="w-3.5 h-3.5 text-[#D4A853]" />
+              <FileUp className="w-3.5 h-3.5 text-[#E5A93C]" />
               <span>Importer un .JSON</span>
             </button>
             <input
@@ -432,16 +432,16 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
         </div>
 
         {/* 4 Indicateurs de santé de sauvegarde en bandeau hairline */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#202734] bg-[#0D1016] border border-[#202734] rounded-xl overflow-hidden text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#222A36] bg-[#0D1015] border border-[#222A36] rounded-xl overflow-hidden text-xs">
           <div className="p-3.5 sm:p-4">
-            <div className="text-[11px] text-[#697588] font-medium">
+            <div className="text-[11px] text-[#64748B] font-medium">
               Protection A2F Microsoft
             </div>
             <div
               className={`font-mono font-bold mt-1 ${
                 fideDb.profile.twoFactorAuth?.enabled
                   ? 'text-emerald-400'
-                  : 'text-[#D4A853]'
+                  : 'text-[#E5A93C]'
               }`}
             >
               {fideDb.profile.twoFactorAuth?.enabled
@@ -451,13 +451,13 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
           </div>
 
           <div className="p-3.5 sm:p-4">
-            <div className="text-[11px] text-[#697588] font-medium">
+            <div className="text-[11px] text-[#64748B] font-medium">
               Synchronisation Firebase
             </div>
             <div
               className={`font-mono font-bold mt-1 ${
                 pendingSync.fide.pending || pendingSync.friendly.pending
-                  ? 'text-[#D4A853]'
+                  ? 'text-[#E5A93C]'
                   : 'text-emerald-400'
               }`}
             >
@@ -468,21 +468,21 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
           </div>
 
           <div className="p-3.5 sm:p-4">
-            <div className="text-[11px] text-[#697588] font-medium">
+            <div className="text-[11px] text-[#64748B] font-medium">
               Points de restauration auto
             </div>
-            <div className="font-mono font-bold text-[#F3F5F8] mt-1">
+            <div className="font-mono font-bold text-[#F1F5F9] mt-1">
               {snapshots.length} / 25 sauvegardés
             </div>
           </div>
 
           <div className="p-3.5 sm:p-4">
-            <div className="text-[11px] text-[#697588] font-medium">
+            <div className="text-[11px] text-[#64748B] font-medium">
               Dernier export fichier .JSON
             </div>
             <div
               className={`font-mono font-bold mt-1 ${
-                lastBackupAt ? 'text-emerald-400' : 'text-[#D4A853]'
+                lastBackupAt ? 'text-emerald-400' : 'text-[#E5A93C]'
               }`}
             >
               {lastBackupAt
@@ -509,14 +509,14 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
         )}
 
         {parsedImport && (
-          <div className="p-4 rounded-xl bg-[#0D1016] border border-emerald-500/40 space-y-3 text-xs">
+          <div className="p-4 rounded-xl bg-[#0D1015] border border-emerald-500/40 space-y-3 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="font-bold text-emerald-400 flex items-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4" />
                   Fichier vérifié : {parsedImport.fileName}
                 </div>
-                <div className="text-[#9BA7B8] font-mono mt-1">
+                <div className="text-[#94A3B8] font-mono mt-1">
                   {parsedImport.parsed.kind === 'combined'
                     ? `Sauvegarde complète — FIDE (${parsedImport.parsed.summary.fideTournaments} tournois, ${parsedImport.parsed.summary.fideGames} parties, ${parsedImport.parsed.summary.fideRatings} mois) + Amical (${parsedImport.parsed.summary.friendlyGames} parties)`
                     : parsedImport.parsed.kind === 'fide'
@@ -527,7 +527,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
               <button
                 type="button"
                 onClick={() => setParsedImport(null)}
-                className="text-[#9BA7B8] hover:text-white cursor-pointer"
+                className="text-[#94A3B8] hover:text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -603,17 +603,17 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
       {/* SECTION 1 : STATUT DES 2 BASES FIREBASE CLOUD FIRESTORE */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Carte Firestore FIDE */}
-        <div className="bg-[#11151C] border border-[#202734] rounded-2xl p-5 space-y-5">
+        <div className="bg-[#12161E] border border-[#222A36] rounded-xl p-5 space-y-5">
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1 min-w-0">
               <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold text-emerald-400">
                 <Trophy className="w-3.5 h-3.5 shrink-0" />
                 Cloud Firestore · Base Classée FIDE
               </div>
-              <h2 className="text-sm sm:text-base font-bold text-[#F3F5F8] font-mono break-all">
+              <h2 className="text-sm sm:text-base font-bold text-[#F1F5F9] font-mono break-all">
                 {fideStatus.targetLabel}
               </h2>
-              <div className="text-[11px] font-mono text-[#697588] truncate">
+              <div className="text-[11px] font-mono text-[#64748B] truncate">
                 Projet : {firebaseProjectId} · DB : {firebaseDatabaseId}
               </div>
             </div>
@@ -626,43 +626,43 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#202734] bg-[#0D1016] border border-[#202734] rounded-xl overflow-hidden font-mono text-center">
+          <div className="grid grid-cols-2 sm:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#222A36] bg-[#0D1015] border border-[#222A36] rounded-xl overflow-hidden font-mono text-center">
             <div className="p-3">
-              <div className="text-[11px] font-sans text-[#697588]">Tournois</div>
-              <div className="text-lg font-bold text-[#F3F5F8] mt-0.5 tabular-nums">
+              <div className="text-[11px] font-sans text-[#64748B]">Tournois</div>
+              <div className="text-lg font-bold text-[#F1F5F9] mt-0.5 tabular-nums">
                 {fideDb.tournaments.length}
               </div>
             </div>
             <div className="p-3">
-              <div className="text-[11px] font-sans text-[#697588]">Parties</div>
-              <div className="text-lg font-bold text-[#F3F5F8] mt-0.5 tabular-nums">
+              <div className="text-[11px] font-sans text-[#64748B]">Parties</div>
+              <div className="text-lg font-bold text-[#F1F5F9] mt-0.5 tabular-nums">
                 {fideDb.games.length}
               </div>
             </div>
             <div className="p-3">
-              <div className="text-[11px] font-sans text-[#697588]">Joueurs</div>
-              <div className="text-lg font-bold text-[#F3F5F8] mt-0.5 tabular-nums">
+              <div className="text-[11px] font-sans text-[#64748B]">Joueurs</div>
+              <div className="text-lg font-bold text-[#F1F5F9] mt-0.5 tabular-nums">
                 {fideDb.opponents.length}
               </div>
             </div>
             <div className="p-3">
-              <div className="text-[11px] font-sans text-[#697588]">Mois Elo</div>
-              <div className="text-lg font-bold text-[#F3F5F8] mt-0.5 tabular-nums">
+              <div className="text-[11px] font-sans text-[#64748B]">Mois Elo</div>
+              <div className="text-lg font-bold text-[#F1F5F9] mt-0.5 tabular-nums">
                 {fideDb.ratingHistory.length}
               </div>
             </div>
             <div className="p-3 col-span-2 sm:col-span-1">
-              <div className="text-[11px] font-sans text-[#697588]">Syncs</div>
+              <div className="text-[11px] font-sans text-[#64748B]">Syncs</div>
               <div className="text-xs font-bold text-emerald-400 mt-1.5 tabular-nums">
                 {fideStatus.readsCount}L · {fideStatus.writesCount}E
               </div>
             </div>
           </div>
 
-          <div className="text-xs text-[#9BA7B8] flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#202734]">
+          <div className="text-xs text-[#94A3B8] flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#222A36]">
             <span>
               Synchro :{' '}
-              <strong className="font-mono text-[#F3F5F8]">
+              <strong className="font-mono text-[#F1F5F9]">
                 {fideStatus.lastSyncedAt
                   ? new Date(fideStatus.lastSyncedAt).toLocaleString('fr-FR')
                   : fideDb.updatedAt
@@ -670,7 +670,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                   : 'En attente'}
               </strong>
             </span>
-            <span className="font-mono text-[#697588]">{fideSizeKb} Ko</span>
+            <span className="font-mono text-[#64748B]">{fideSizeKb} Ko</span>
           </div>
 
           <div className="flex items-center gap-2 pt-1">
@@ -731,17 +731,17 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
         </div>
 
         {/* Carte Firestore Amical */}
-        <div className="bg-[#11151C] border border-[#202734] rounded-2xl p-5 space-y-5">
+        <div className="bg-[#12161E] border border-[#222A36] rounded-xl p-5 space-y-5">
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1 min-w-0">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold text-[#D4A853]">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold text-[#E5A93C]">
                 <Coffee className="w-3.5 h-3.5 shrink-0" />
                 Cloud Firestore · Base Parties Amicales
               </div>
-              <h2 className="text-sm sm:text-base font-bold text-[#F3F5F8] font-mono break-all">
+              <h2 className="text-sm sm:text-base font-bold text-[#F1F5F9] font-mono break-all">
                 {friendlyStatus.targetLabel}
               </h2>
-              <div className="text-[11px] font-mono text-[#697588] truncate">
+              <div className="text-[11px] font-mono text-[#64748B] truncate">
                 Collections isolées : friendlyTournaments · friendlyGames · friendlyOpponents
               </div>
             </div>
@@ -754,37 +754,37 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#202734] bg-[#0D1016] border border-[#202734] rounded-xl overflow-hidden font-mono text-center">
+          <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#222A36] bg-[#0D1015] border border-[#222A36] rounded-xl overflow-hidden font-mono text-center">
             <div className="p-3">
-              <div className="text-[11px] font-sans text-[#697588]">Sessions</div>
-              <div className="text-lg font-bold text-[#F3F5F8] mt-0.5 tabular-nums">
+              <div className="text-[11px] font-sans text-[#64748B]">Sessions</div>
+              <div className="text-lg font-bold text-[#F1F5F9] mt-0.5 tabular-nums">
                 {friendlyDb.tournaments.length}
               </div>
             </div>
             <div className="p-3">
-              <div className="text-[11px] font-sans text-[#697588]">Parties</div>
-              <div className="text-lg font-bold text-[#F3F5F8] mt-0.5 tabular-nums">
+              <div className="text-[11px] font-sans text-[#64748B]">Parties</div>
+              <div className="text-lg font-bold text-[#F1F5F9] mt-0.5 tabular-nums">
                 {friendlyDb.games.length}
               </div>
             </div>
             <div className="p-3">
-              <div className="text-[11px] font-sans text-[#697588]">Joueurs</div>
-              <div className="text-lg font-bold text-[#F3F5F8] mt-0.5 tabular-nums">
+              <div className="text-[11px] font-sans text-[#64748B]">Joueurs</div>
+              <div className="text-lg font-bold text-[#F1F5F9] mt-0.5 tabular-nums">
                 {friendlyDb.opponents.length}
               </div>
             </div>
             <div className="p-3">
-              <div className="text-[11px] font-sans text-[#697588]">Syncs</div>
-              <div className="text-xs font-bold text-[#D4A853] mt-1.5 tabular-nums">
+              <div className="text-[11px] font-sans text-[#64748B]">Syncs</div>
+              <div className="text-xs font-bold text-[#E5A93C] mt-1.5 tabular-nums">
                 {friendlyStatus.readsCount}L · {friendlyStatus.writesCount}E
               </div>
             </div>
           </div>
 
-          <div className="text-xs text-[#9BA7B8] flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#202734]">
+          <div className="text-xs text-[#94A3B8] flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#222A36]">
             <span>
               Synchro :{' '}
-              <strong className="font-mono text-[#F3F5F8]">
+              <strong className="font-mono text-[#F1F5F9]">
                 {friendlyStatus.lastSyncedAt
                   ? new Date(friendlyStatus.lastSyncedAt).toLocaleString('fr-FR')
                   : friendlyDb.updatedAt
@@ -792,7 +792,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                   : 'En attente'}
               </strong>
             </span>
-            <span className="font-mono text-[#697588]">{friendlySizeKb} Ko</span>
+            <span className="font-mono text-[#64748B]">{friendlySizeKb} Ko</span>
           </div>
 
           <div className="flex items-center gap-2 pt-1">
@@ -848,14 +848,14 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
       </div>
 
       {/* SECTION 2 : CORBEILLE DE SECOURS LOCALE */}
-      <div className="bg-[#11151C] border border-[#202734] rounded-2xl p-5 space-y-4">
-        <div className="flex items-center justify-between gap-3 border-b border-[#202734] pb-4">
+      <div className="bg-[#12161E] border border-[#222A36] rounded-xl p-5 space-y-4">
+        <div className="flex items-center justify-between gap-3 border-b border-[#222A36] pb-4">
           <div>
-            <h2 className="font-display text-base font-semibold text-[#F3F5F8] flex items-center gap-2">
-              <ArchiveRestore className="w-4 h-4 text-[#D4A853]" />
+            <h2 className="font-display text-base font-semibold text-[#F1F5F9] flex items-center gap-2">
+              <ArchiveRestore className="w-4 h-4 text-[#E5A93C]" />
               Corbeille Locale ({deletedVault.length})
             </h2>
-            <p className="text-xs text-[#9BA7B8] mt-0.5">
+            <p className="text-xs text-[#94A3B8] mt-0.5">
               Copie locale automatique de vos suppressions pour restauration en 1 clic vers Firebase.
             </p>
           </div>
@@ -893,11 +893,11 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
         </div>
 
         {deletedVault.length === 0 ? (
-          <div className="p-6 text-center bg-[#0D1016] rounded-xl border border-[#202734] text-xs text-[#697588]">
+          <div className="p-6 text-center bg-[#0D1015] rounded-xl border border-[#222A36] text-xs text-[#64748B]">
             Aucun élément supprimé récemment.
           </div>
         ) : (
-          <div className="divide-y divide-[#202734] border border-[#202734] rounded-xl overflow-hidden">
+          <div className="divide-y divide-[#222A36] border border-[#222A36] rounded-xl overflow-hidden">
             {deletedVault.map((item) => {
               const isFide = item.ledger === 'fide';
               const typeLabel =
@@ -912,7 +912,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
               return (
                 <div
                   key={item.id}
-                  className="p-4 bg-[#0D1016] hover:bg-[#171C26] flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors"
+                  className="p-4 bg-[#0D1015] hover:bg-[#181D27] flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors"
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
@@ -920,22 +920,22 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                         className={
                           isFide
                             ? 'text-emerald-400 font-bold'
-                            : 'text-[#D4A853] font-bold'
+                            : 'text-[#E5A93C] font-bold'
                         }
                       >
                         {isFide ? 'Base FIDE' : 'Base Amicale'}
                       </span>
                       <span className="text-[#475569]">·</span>
-                      <span className="text-[#F3F5F8]">{typeLabel}</span>
+                      <span className="text-[#F1F5F9]">{typeLabel}</span>
                       <span className="text-[#475569]">·</span>
-                      <span className="text-[#697588]">
+                      <span className="text-[#64748B]">
                         {new Date(item.deletedAt).toLocaleString('fr-FR')}
                       </span>
                     </div>
-                    <div className="font-semibold text-[#F3F5F8] text-sm">
+                    <div className="font-semibold text-[#F1F5F9] text-sm">
                       {item.label}
                     </div>
-                    <div className="text-xs text-[#9BA7B8]">{item.details}</div>
+                    <div className="text-xs text-[#94A3B8]">{item.details}</div>
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
@@ -971,14 +971,14 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
       </div>
 
       {/* SECTION 3 : EXPLORATEUR DU CACHE LOCAL & POINTS DE RESTAURATION SÉLECTIVE */}
-      <div className="bg-[#11151C] border border-[#202734] rounded-2xl p-5 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#202734] pb-4">
+      <div className="bg-[#12161E] border border-[#222A36] rounded-xl p-5 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#222A36] pb-4">
           <div>
-            <h2 className="font-display text-base font-semibold text-[#F3F5F8] flex items-center gap-2">
+            <h2 className="font-display text-base font-semibold text-[#F1F5F9] flex items-center gap-2">
               <HardDrive className="w-4 h-4 text-emerald-400" />
               Cache Local & Points de Restauration
             </h2>
-            <p className="text-xs text-[#9BA7B8] mt-0.5">
+            <p className="text-xs text-[#94A3B8] mt-0.5">
               Créez des points de sauvegarde locaux ou restaurez sélectivement un tournoi, une partie ou un joueur vers Firebase.
             </p>
           </div>
@@ -1021,8 +1021,8 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
 
         {snapshots.length > 0 && (
           <div className="space-y-3">
-            <div className="text-[11px] font-mono font-semibold text-[#697588] flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-[#D4A853]" />
+            <div className="text-[11px] font-mono font-semibold text-[#64748B] flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-[#E5A93C]" />
               Points de restauration ({snapshots.length})
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1034,8 +1034,8 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                     key={snap.id}
                     className={`p-4 rounded-xl border transition-all flex flex-col justify-between gap-3 ${
                       isSelected
-                        ? 'bg-[#171C26] border-[#D4A853]/50'
-                        : 'bg-[#0D1016] border-[#202734]'
+                        ? 'bg-[#181D27] border-[#E5A93C]/50'
+                        : 'bg-[#0D1015] border-[#222A36]'
                     }`}
                   >
                     <div className="space-y-1">
@@ -1044,24 +1044,24 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                           className={
                             isFide
                               ? 'text-emerald-400 font-bold'
-                              : 'text-[#D4A853] font-bold'
+                              : 'text-[#E5A93C] font-bold'
                           }
                         >
                           {isFide ? 'Base Classée FIDE' : 'Base Amicale'}
                         </span>
-                        <span className="text-[#697588]">
+                        <span className="text-[#64748B]">
                           {new Date(snap.createdAt).toLocaleString('fr-FR')}
                         </span>
                       </div>
-                      <div className="font-semibold text-[#F3F5F8] text-sm">
+                      <div className="font-semibold text-[#F1F5F9] text-sm">
                         {snap.reason}
                       </div>
-                      <div className="text-xs font-mono text-[#9BA7B8]">
+                      <div className="text-xs font-mono text-[#94A3B8]">
                         {snap.summary}
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 pt-2 border-t border-[#202734]">
+                    <div className="flex items-center gap-2 pt-2 border-t border-[#222A36]">
                       <IconButton
                         label={
                           isSelected
@@ -1139,13 +1139,13 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
         )}
 
         {/* Inspecteur granulaire du cache local */}
-        <div className="p-4 bg-[#0D1016] border border-[#202734] rounded-xl space-y-4">
+        <div className="p-4 bg-[#0D1015] border border-[#222A36] rounded-xl space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <div className="text-[11px] font-mono font-semibold text-emerald-400">
                 Inspecteur de contenu local
               </div>
-              <div className="text-sm font-semibold text-[#F3F5F8] mt-0.5">
+              <div className="text-sm font-semibold text-[#F1F5F9] mt-0.5">
                 {inspectedSource.label}
               </div>
             </div>
@@ -1173,8 +1173,8 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
           </div>
 
           {selectedSnapshot && (
-            <div className="flex flex-wrap items-center gap-2 p-3 bg-[#090B0E] border border-[#242C3B] rounded-xl text-xs">
-              <span className="font-semibold text-[#9BA7B8] mr-1">
+            <div className="flex flex-wrap items-center gap-2 p-3 bg-[#07090C] border border-[#263040] rounded-xl text-xs">
+              <span className="font-semibold text-[#94A3B8] mr-1">
                 Restauration ciblée :
               </span>
               <IconButton
@@ -1310,24 +1310,24 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
             </IconButton>
           </div>
 
-          <div className="max-h-72 overflow-y-auto divide-y divide-[#202734] bg-[#090B0E] border border-[#202734] rounded-xl">
+          <div className="max-h-72 overflow-y-auto divide-y divide-[#222A36] bg-[#07090C] border border-[#222A36] rounded-xl">
             {inspectorTab === 'games' &&
               (inspectedSource.games.length === 0 ? (
-                <div className="p-6 text-center text-xs text-[#697588]">
+                <div className="p-6 text-center text-xs text-[#64748B]">
                   Aucune partie dans ce cache.
                 </div>
               ) : (
                 inspectedSource.games.map((g) => (
                   <div
                     key={g.id}
-                    className="p-3.5 flex items-center justify-between gap-3 text-xs hover:bg-[#171C26]"
+                    className="p-3.5 flex items-center justify-between gap-3 text-xs hover:bg-[#181D27]"
                   >
                     <div className="min-w-0">
-                      <span className="font-semibold text-[#F3F5F8]">
+                      <span className="font-semibold text-[#F1F5F9]">
                         Ronde {g.round} vs{' '}
                         {formatPlayerNameLastFirst(g.opponentName)}
                       </span>
-                      <span className="text-[#697588] ml-2 font-mono">
+                      <span className="text-[#64748B] ml-2 font-mono">
                         {g.tournamentName} · {g.datePlayed}
                       </span>
                     </div>
@@ -1356,18 +1356,18 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
 
             {inspectorTab === 'tournaments' &&
               (inspectedSource.tournaments.length === 0 ? (
-                <div className="p-6 text-center text-xs text-[#697588]">
+                <div className="p-6 text-center text-xs text-[#64748B]">
                   Aucun tournoi dans ce cache.
                 </div>
               ) : (
                 inspectedSource.tournaments.map((t) => (
                   <div
                     key={t.id}
-                    className="p-3.5 flex items-center justify-between gap-3 text-xs hover:bg-[#171C26]"
+                    className="p-3.5 flex items-center justify-between gap-3 text-xs hover:bg-[#181D27]"
                   >
                     <div className="min-w-0">
-                      <span className="font-semibold text-[#F3F5F8]">{t.name}</span>
-                      <span className="text-[#697588] ml-2 font-mono">
+                      <span className="font-semibold text-[#F1F5F9]">{t.name}</span>
+                      <span className="text-[#64748B] ml-2 font-mono">
                         {t.location} · {t.startDate}
                       </span>
                     </div>
@@ -1394,20 +1394,20 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
 
             {inspectorTab === 'opponents' &&
               (inspectedSource.opponents.length === 0 ? (
-                <div className="p-6 text-center text-xs text-[#697588]">
+                <div className="p-6 text-center text-xs text-[#64748B]">
                   Aucun joueur dans ce cache.
                 </div>
               ) : (
                 inspectedSource.opponents.map((o) => (
                   <div
                     key={o.id}
-                    className="p-3.5 flex items-center justify-between gap-3 text-xs hover:bg-[#171C26]"
+                    className="p-3.5 flex items-center justify-between gap-3 text-xs hover:bg-[#181D27]"
                   >
                     <div className="min-w-0">
-                      <span className="font-semibold text-[#F3F5F8]">
+                      <span className="font-semibold text-[#F1F5F9]">
                         {formatPlayerNameLastFirst(o.name)}
                       </span>
-                      <span className="font-mono text-[#9BA7B8] ml-2">
+                      <span className="font-mono text-[#94A3B8] ml-2">
                         Std{' '}
                         {isOpponentEloUnknownForCadence(o, 'Standard')
                           ? '?'
@@ -1449,14 +1449,14 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
       </div>
 
       {/* SECTION 4 : ASSISTANT OPTIONNEL DE MIGRATION DEPUIS L'ANCIEN JSONBIN */}
-      <div className="bg-[#11151C] border border-[#202734] rounded-2xl p-5 space-y-4">
+      <div className="bg-[#12161E] border border-[#222A36] rounded-xl p-5 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-base font-semibold text-[#F3F5F8] flex items-center gap-2">
-              <Database className="w-4 h-4 text-[#D4A853]" />
+            <h2 className="font-display text-base font-semibold text-[#F1F5F9] flex items-center gap-2">
+              <Database className="w-4 h-4 text-[#E5A93C]" />
               Migration ponctuelle depuis l’ancien JSONBin vers Firebase
             </h2>
-            <p className="text-xs text-[#9BA7B8] mt-0.5">
+            <p className="text-xs text-[#94A3B8] mt-0.5">
               Récupérez en 1 clic vos anciennes parties, tournois, joueurs et relevés Elo stockés sur JSONBin pour les transférer vers Cloud Firestore.
             </p>
           </div>
@@ -1479,7 +1479,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
         </div>
 
         {showLegacyMigration && (
-          <div className="space-y-4 pt-3 border-t border-[#202734]">
+          <div className="space-y-4 pt-3 border-t border-[#222A36]">
             {migrationError && (
               <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-200 font-mono">
                 {migrationError}
@@ -1487,7 +1487,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
             )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-              <div className="p-4 bg-[#0D1016] border border-[#202734] rounded-xl space-y-3">
+              <div className="p-4 bg-[#0D1015] border border-[#222A36] rounded-xl space-y-3">
                 <div className="text-[11px] font-mono font-semibold text-emerald-400">
                   Ancien JSONBin #1 (Classé FIDE)
                 </div>
@@ -1499,7 +1499,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                     type="text"
                     value={legacyFideBinId}
                     onChange={(e) => setLegacyFideBinId(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#090B0E] border border-[#242C3B] rounded-xl font-mono text-xs text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
+                    className="w-full px-3 py-2 bg-[#07090C] border border-[#263040] rounded-xl font-mono text-xs text-[#F1F5F9] focus:outline-none focus:border-[#E5A93C]"
                   />
                 </div>
                 <div>
@@ -1507,19 +1507,19 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                     X-Master-Key
                   </label>
                   <div className="relative">
-                    <KeyRound className="w-3.5 h-3.5 text-[#697588] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <KeyRound className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="password"
                       value={legacyFideKey}
                       onChange={(e) => setLegacyFideKey(e.target.value)}
-                      className="w-full pl-8 pr-3 py-2 bg-[#090B0E] border border-[#242C3B] rounded-xl font-mono text-xs text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
+                      className="w-full pl-8 pr-3 py-2 bg-[#07090C] border border-[#263040] rounded-xl font-mono text-xs text-[#F1F5F9] focus:outline-none focus:border-[#E5A93C]"
                     />
                   </div>
                 </div>
               </div>
 
-              <div className="p-4 bg-[#0D1016] border border-[#202734] rounded-xl space-y-3">
-                <div className="text-[11px] font-mono font-semibold text-[#D4A853]">
+              <div className="p-4 bg-[#0D1015] border border-[#222A36] rounded-xl space-y-3">
+                <div className="text-[11px] font-mono font-semibold text-[#E5A93C]">
                   Ancien JSONBin #2 (Parties Amicales)
                 </div>
                 <div>
@@ -1530,7 +1530,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                     type="text"
                     value={legacyFriendlyBinId}
                     onChange={(e) => setLegacyFriendlyBinId(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#090B0E] border border-[#242C3B] rounded-xl font-mono text-xs text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
+                    className="w-full px-3 py-2 bg-[#07090C] border border-[#263040] rounded-xl font-mono text-xs text-[#F1F5F9] focus:outline-none focus:border-[#E5A93C]"
                   />
                 </div>
                 <div>
@@ -1538,12 +1538,12 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                     X-Master-Key Amical
                   </label>
                   <div className="relative">
-                    <KeyRound className="w-3.5 h-3.5 text-[#697588] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <KeyRound className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="password"
                       value={legacyFriendlyKey}
                       onChange={(e) => setLegacyFriendlyKey(e.target.value)}
-                      className="w-full pl-8 pr-3 py-2 bg-[#090B0E] border border-[#242C3B] rounded-xl font-mono text-xs text-[#F3F5F8] focus:outline-none focus:border-[#D4A853]"
+                      className="w-full pl-8 pr-3 py-2 bg-[#07090C] border border-[#263040] rounded-xl font-mono text-xs text-[#F1F5F9] focus:outline-none focus:border-[#E5A93C]"
                     />
                   </div>
                 </div>

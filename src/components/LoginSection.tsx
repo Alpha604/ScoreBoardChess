@@ -234,15 +234,15 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
 
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-[#090B0E] chess-grid-subtle flex items-center justify-center p-6">
-        <div className="max-w-sm w-full bg-[#11151C] border border-[#202734] rounded-2xl p-8 text-center space-y-4">
-          <div className="w-14 h-14 rounded-2xl bg-[#171C26] border border-[#D4A853]/35 text-[#D4A853] flex items-center justify-center mx-auto">
+      <div className="min-h-screen bg-[#07090C] chess-grid-subtle flex items-center justify-center p-6">
+        <div className="max-w-sm w-full bg-[#12161E] border border-[#222A36] rounded-xl p-8 text-center space-y-4">
+          <div className="w-14 h-14 rounded-xl bg-[#181D27] border border-[#E5A93C]/35 text-[#E5A93C] flex items-center justify-center mx-auto">
             <ChessCrest className="w-7 h-7" />
           </div>
-          <div className="font-display text-base font-semibold text-[#F3F5F8]">
+          <div className="font-display text-base font-semibold text-[#F1F5F9]">
             Ouverture de l’Atelier FIDE
           </div>
-          <p className="text-xs text-[#8F9CB0]">
+          <p className="text-xs text-[#94A3B8]">
             Initialisation de Firebase Auth & Cloud Firestore...
           </p>
         </div>
@@ -253,9 +253,9 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
   const totpProgressPct = Math.round((totpRemaining / 30) * 100);
 
   return (
-    <div className="min-h-screen bg-[#090B0E] text-[#F3F5F8] grid grid-cols-1 lg:grid-cols-12">
+    <div className="min-h-screen bg-[#07090C] text-[#F1F5F9] grid grid-cols-1 lg:grid-cols-12">
       {/* PANNEAU ÉDITORIAL GAUCHE (7 colonnes desktop, bandeau élégant mobile) */}
-      <div className="relative lg:col-span-7 min-h-[240px] lg:min-h-screen overflow-hidden bg-[#0D1016] border-b lg:border-b-0 lg:border-r border-[#202734] flex flex-col justify-between p-6 sm:p-10 lg:p-14">
+      <div className="relative lg:col-span-7 min-h-[240px] lg:min-h-screen overflow-hidden bg-[#0D1015] border-b lg:border-b-0 lg:border-r border-[#222A36] flex flex-col justify-between p-6 sm:p-10 lg:p-14">
         {!heroImgFailed ? (
           <img
             src={chessLoginHeroImg}
@@ -265,29 +265,29 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
             className="absolute inset-0 w-full h-full object-cover object-center opacity-75"
           />
         ) : (
-          <div className="absolute inset-0 chess-grid-subtle bg-[radial-gradient(circle_at_70%_35%,rgba(212,168,83,0.14),transparent_60%)]" />
+          <div className="absolute inset-0 chess-grid-subtle bg-[radial-gradient(circle_at_70%_35%,rgba(229,169,60,0.14),transparent_60%)]" />
         )}
 
         {/* Dégradés de contraste mesurés pour lisibilité parfaite du texte éditorial */}
         <div
-          className="absolute inset-0 bg-gradient-to-t from-[#090B0E] via-[#090B0E]/65 to-[#090B0E]/35"
+          className="absolute inset-0 bg-gradient-to-t from-[#07090C] via-[#07090C]/65 to-[#07090C]/35"
           aria-hidden="true"
         />
         <div
-          className="absolute inset-0 bg-gradient-to-r from-[#090B0E]/85 via-[#090B0E]/35 to-transparent"
+          className="absolute inset-0 bg-gradient-to-r from-[#07090C]/85 via-[#07090C]/35 to-transparent"
           aria-hidden="true"
         />
 
         {/* En-tête de marque */}
         <div className="relative z-10 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#11151C]/90 border border-[#D4A853]/35 text-[#D4A853] flex items-center justify-center backdrop-blur-sm">
+          <div className="w-10 h-10 rounded-xl bg-[#12161E]/90 border border-[#E5A93C]/35 text-[#E5A93C] flex items-center justify-center backdrop-blur-sm">
             <ChessCrest className="w-6 h-6" />
           </div>
           <div>
-            <div className="font-display text-lg font-semibold tracking-tight text-[#F3F5F8]">
+            <div className="font-display text-lg font-semibold tracking-tight text-[#F1F5F9]">
               FIDE Chess Ledger
             </div>
-            <div className="text-xs text-[#9BA7B8]">
+            <div className="text-xs text-[#94A3B8]">
               Carnet de compétition & suivi Elo
             </div>
           </div>
@@ -295,7 +295,7 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
 
         {/* Manifeste typographique */}
         <div className="relative z-10 max-w-xl space-y-5 mt-8 lg:mt-0">
-          <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-[#F3F5F8] leading-[1.1]">
+          <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-[#F1F5F9] leading-[1.1]">
             Chaque ronde classée, archivée avec rigueur.
           </h1>
           <p className="text-sm sm:text-base text-[#C4CDD9] leading-relaxed max-w-lg">
@@ -303,12 +303,12 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
             parties amicales synchronisés en temps réel sous double protection.
           </p>
 
-          <div className="hidden sm:grid grid-cols-3 gap-6 pt-5 border-t border-[#F3F5F8]/12 text-xs">
+          <div className="hidden sm:grid grid-cols-3 gap-6 pt-5 border-t border-[#F1F5F9]/12 text-xs">
             <div>
-              <div className="font-mono text-[#D4A853] font-semibold">
+              <div className="font-mono text-[#E5A93C] font-semibold">
                 M → M+1
               </div>
-              <div className="text-[#9BA7B8] mt-1">
+              <div className="text-[#94A3B8] mt-1">
                 Calcul FIDE mensuel fidèle
               </div>
             </div>
@@ -316,15 +316,15 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
               <div className="font-mono text-emerald-400 font-semibold">
                 Firestore Live
               </div>
-              <div className="text-[#9BA7B8] mt-1">
+              <div className="text-[#94A3B8] mt-1">
                 Synchronisation multi-appareils
               </div>
             </div>
             <div>
-              <div className="font-mono text-[#F3F5F8] font-semibold">
+              <div className="font-mono text-[#F1F5F9] font-semibold">
                 A2F Microsoft
               </div>
-              <div className="text-[#9BA7B8] mt-1">
+              <div className="text-[#94A3B8] mt-1">
                 Verrouillage TOTP obligatoire
               </div>
             </div>
@@ -333,10 +333,10 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
       </div>
 
       {/* PANNEAU D'AUTHENTIFICATION DROIT (5 colonnes) */}
-      <div className="lg:col-span-5 flex items-center justify-center p-6 sm:p-10 lg:p-14 bg-[#090B0E]">
+      <div className="lg:col-span-5 flex items-center justify-center p-6 sm:p-10 lg:p-14 bg-[#07090C]">
         <div className="w-full max-w-md space-y-7">
           <div className="space-y-2">
-            <div className="text-xs font-medium text-[#D4A853] flex items-center gap-2">
+            <div className="text-xs font-medium text-[#E5A93C] flex items-center gap-2">
               <ShieldCheck className="w-4 h-4" />
               <span>
                 {step === 'google_auth'
@@ -346,14 +346,14 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
                   : 'Activation A2F requise'}
               </span>
             </div>
-            <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#F3F5F8] tracking-tight">
+            <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#F1F5F9] tracking-tight">
               {step === 'google_auth'
                 ? 'Ouvrir votre carnet'
                 : step === 'totp_verify'
                 ? 'Code Microsoft Authenticator'
                 : 'Associer votre téléphone'}
             </h2>
-            <p className="text-sm text-[#9BA7B8] leading-relaxed">
+            <p className="text-sm text-[#94A3B8] leading-relaxed">
               {step === 'google_auth'
                 ? 'Connectez-vous avec votre compte Google pour retrouver vos données Cloud Firestore.'
                 : step === 'totp_verify'
@@ -371,24 +371,24 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
           {/* ÉTAPE 1 : CONNEXION GOOGLE FIREBASE */}
           {step === 'google_auth' && (
             <div className="space-y-6">
-              <div className="divide-y divide-[#202734] border-y border-[#202734] text-xs">
+              <div className="divide-y divide-[#222A36] border-y border-[#222A36] text-xs">
                 <div className="py-3.5 flex items-center justify-between gap-4">
-                  <span className="text-[#9BA7B8]">Base cloud</span>
-                  <span className="font-medium text-[#F3F5F8] flex items-center gap-2">
+                  <span className="text-[#94A3B8]">Base cloud</span>
+                  <span className="font-medium text-[#F1F5F9] flex items-center gap-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                     Cloud Firestore isolé
                   </span>
                 </div>
                 <div className="py-3.5 flex items-center justify-between gap-4">
-                  <span className="text-[#9BA7B8]">Protection</span>
-                  <span className="font-medium text-[#F3F5F8] flex items-center gap-2">
+                  <span className="text-[#94A3B8]">Protection</span>
+                  <span className="font-medium text-[#F1F5F9] flex items-center gap-2">
                     <MicrosoftLogo className="w-3.5 h-3.5" />
                     Google + Microsoft Authenticator
                   </span>
                 </div>
                 <div className="py-3.5 flex items-center justify-between gap-4">
-                  <span className="text-[#9BA7B8]">Sauvegarde locale</span>
-                  <span className="font-medium text-[#F3F5F8]">
+                  <span className="text-[#94A3B8]">Sauvegarde locale</span>
+                  <span className="font-medium text-[#F1F5F9]">
                     Corbeille &amp; 25 points de restauration
                   </span>
                 </div>
@@ -398,7 +398,7 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
                 type="button"
                 disabled={isLoading}
                 onClick={handleGoogleSignIn}
-                className="w-full h-12 rounded-xl bg-[#D4A853] hover:bg-[#E1B968] text-[#110D05] text-sm font-semibold flex items-center justify-center gap-2.5 transition-all duration-150 cursor-pointer disabled:opacity-60 shadow-[0_6px_24px_rgba(212,168,83,0.18)]"
+                className="w-full h-12 rounded-xl bg-[#E5A93C] hover:bg-[#FCD34D] text-[#110D05] text-sm font-semibold flex items-center justify-center gap-2.5 transition-all duration-150 cursor-pointer disabled:opacity-60 shadow-[0_6px_24px_rgba(229,169,60,0.18)]"
               >
                 <LogIn className="w-4 h-4" />
                 <span>
@@ -413,13 +413,13 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
           {/* ÉTAPE 2A : VÉRIFICATION CODE MICROSOFT AUTHENTICATOR */}
           {step === 'totp_verify' && firebaseUser && resolvedProfile && (
             <form onSubmit={handleVerifyTotpLogin} className="space-y-5">
-              <div className="bg-[#11151C] border border-[#202734] rounded-2xl p-5 space-y-4">
-                <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#202734]">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-[#F3F5F8]">
+              <div className="bg-[#12161E] border border-[#222A36] rounded-xl p-5 space-y-4">
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#222A36]">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[#F1F5F9]">
                     <MicrosoftLogo className="w-4 h-4 shrink-0" />
                     <span>Microsoft Authenticator</span>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-mono text-[#D4A853] tabular-nums">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-mono text-[#E5A93C] tabular-nums">
                     <Clock className="w-3.5 h-3.5" />
                     {totpRemaining}s
                   </span>
@@ -428,15 +428,15 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
                 {/* Barre discrète de validité 30s */}
                 <div className="w-full h-1 rounded-full bg-[#1D2431] overflow-hidden">
                   <div
-                    className="h-full bg-[#D4A853] transition-all duration-500"
+                    className="h-full bg-[#E5A93C] transition-all duration-500"
                     style={{ width: `${totpProgressPct}%` }}
                   />
                 </div>
 
-                <div className="text-xs text-[#9BA7B8] space-y-1">
+                <div className="text-xs text-[#94A3B8] space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <span>Compte</span>
-                    <strong className="text-[#F3F5F8] font-mono truncate">
+                    <strong className="text-[#F1F5F9] font-mono truncate">
                       {firebaseUser.email || firebaseUser.uid}
                     </strong>
                   </div>
@@ -464,7 +464,7 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
                       setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6));
                     }}
                     placeholder="000000"
-                    className="w-full px-4 py-3.5 text-center font-mono text-2xl tracking-[0.42em] font-bold bg-[#090B0E] border border-[#2E384A] focus:border-[#D4A853] rounded-xl text-[#F3F5F8] focus:outline-none transition-colors"
+                    className="w-full px-4 py-3.5 text-center font-mono text-2xl tracking-[0.42em] font-bold bg-[#07090C] border border-[#2E384A] focus:border-[#E5A93C] rounded-xl text-[#F1F5F9] focus:outline-none transition-colors"
                   />
                 </div>
               </div>
@@ -473,7 +473,7 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
                 <button
                   type="button"
                   onClick={handleSwitchGoogleAccount}
-                  className="inline-flex items-center gap-1.5 px-4 h-11 rounded-xl bg-[#171C26] hover:bg-[#1D2431] border border-[#242C3B] text-xs font-semibold text-[#CBD5E1] cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1.5 px-4 h-11 rounded-xl bg-[#181D27] hover:bg-[#1D2431] border border-[#263040] text-xs font-semibold text-[#CBD5E1] cursor-pointer transition-colors"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Changer</span>
@@ -482,7 +482,7 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
                 <button
                   type="submit"
                   disabled={isLoading || otpCode.length !== 6}
-                  className="flex-1 inline-flex items-center justify-center gap-2 h-11 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:bg-[#171C26] disabled:text-[#697588] disabled:border disabled:border-[#202734] text-[#06130E] text-xs font-bold transition-colors cursor-pointer disabled:cursor-not-allowed"
+                  className="flex-1 inline-flex items-center justify-center gap-2 h-11 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:bg-[#181D27] disabled:text-[#64748B] disabled:border disabled:border-[#222A36] text-[#06130E] text-xs font-bold transition-colors cursor-pointer disabled:cursor-not-allowed"
                 >
                   {otpCode.length === 6 ? (
                     <ShieldCheck className="w-4 h-4" />
@@ -500,7 +500,7 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
           {/* ÉTAPE 2B : CONFIGURATION A2F OBLIGATOIRE LORS DE LA PREMIÈRE CONNEXION */}
           {step === 'totp_setup' && firebaseUser && resolvedProfile && (
             <div className="space-y-4">
-              <div className="p-3.5 rounded-xl bg-[#D4A853]/10 border border-[#D4A853]/30 text-xs text-[#F3D79B] leading-relaxed">
+              <div className="p-3.5 rounded-xl bg-[#E5A93C]/10 border border-[#E5A93C]/30 text-xs text-[#F3D79B] leading-relaxed">
                 Connecté en tant que{' '}
                 <strong className="font-mono">
                   {firebaseUser.email || firebaseUser.uid}
@@ -525,7 +525,7 @@ export const LoginSection: React.FC<LoginSectionProps> = ({
                 <button
                   type="button"
                   onClick={handleSwitchGoogleAccount}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#171C26] hover:bg-[#1D2431] border border-[#242C3B] text-xs font-semibold text-[#CBD5E1] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#181D27] hover:bg-[#1D2431] border border-[#263040] text-xs font-semibold text-[#CBD5E1] cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Changer de compte Google</span>

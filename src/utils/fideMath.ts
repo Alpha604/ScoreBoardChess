@@ -1,4 +1,4 @@
-import { FideGame, GameResult, PlayerColor } from '../types/fide';
+import { FideGame, GameResult, GameTermination, PlayerColor } from '../types/fide';
 
 /**
  * Official FIDE Handbook B.02 Rating Regulations Math:
@@ -49,11 +49,12 @@ export function calculateFideEloChange(
  * for Tournament Performance Rating (Rp = Rc + dp).
  */
 export function calculateFidePerformanceRating(games: Pick<FideGame, 'opponentElo' | 'playerScore'>[]): number {
-  if (games.length === 0) return 0;
+  const validGames = games.filter((g) => g.opponentElo > 0);
+  if (validGames.length === 0) return 0;
   const avgOpponentElo =
-    games.reduce((acc, g) => acc + g.opponentElo, 0) / games.length;
-  const totalScore = games.reduce((acc, g) => acc + g.playerScore, 0);
-  const p = totalScore / games.length;
+    validGames.reduce((acc, g) => acc + g.opponentElo, 0) / validGames.length;
+  const totalScore = validGames.reduce((acc, g) => acc + g.playerScore, 0);
+  const p = totalScore / validGames.length;
 
   if (p >= 1) return Math.round(avgOpponentElo + 800);
   if (p <= 0) return Math.round(avgOpponentElo - 800);
@@ -154,3 +155,307 @@ export function getFidePublicationPeriodFromDate(dateStr?: string): string {
   return getNextMonthPeriod(ym);
 }
 
+// ============================================================================
+// TÉLÉMÉTRIE & ANALYTIQUES STATISTIQUES AVANCÉES
+// ============================================================================
+
+export interface StreakMetrics {
+  currentWinStreak: number;
+  bestWinStreak: number;
+  currentUnbeatenStreak: number;
+  bestUnbeatenStreak: number;
+  currentLossStreak: number;
+  last5Results: Array<'W' | 'D' | 'L'>;
+}
+
+export function computeGameStreaks(games: FideGame[]): StreakMetrics {
+  const chrono = [...games].sort((a, b) => {
+    const d = a.datePlayed.localeCompare(b.datePlayed);
+    if (d !== 0) return d;
+    return a.round - b.round;
+  });
+
+  let bestWin = 0;
+  let curWin = 0;
+  let bestUnbeaten = 0;
+  let curUnbeaten = 0;
+  let curLoss = 0;
+
+  for (const g of chrono) {
+    if (g.playerScore === 1) {
+      curWin += 1;
+      curUnbeaten += 1;
+      curLoss = 0;
+      bestWin = Math.max(bestWin, curWin);
+      bestUnbeaten = Math.max(bestUnbeaten, curUnbeaten);
+    } else if (g.playerScore === 0.5) {
+      curWin = 0;
+      curUnbeaten += 1;
+      curLoss = 0;
+      bestUnbeaten = Math.max(bestUnbeaten, curUnbeaten);
+    } else {
+      curWin = 0;
+      curUnbeaten = 0;
+      curLoss += 1;
+    }
+  }
+
+  const last5Results = chrono.slice(-5).map((g) =>
+    g.playerScore === 1 ? 'W' : g.playerScore === 0.5 ? 'D' : 'L'
+  );
+
+  return {
+    currentWinStreak: curWin,
+    bestWinStreak: bestWin,
+    currentUnbeatenStreak: curUnbeaten,
+    bestUnbeatenStreak: bestUnbeaten,
+    currentLossStreak: curLoss,
+    last5Results,
+  };
+}
+
+export interface OpponentBracketStat {
+  key: string;
+  label: string;
+  games: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  scorePct: number;
+  avgOpponentElo: number;
+  performance: number;
+  netElo: number;
+}
+
+export function computeOpponentRatingBrackets(games: FideGame[]): OpponentBracketStat[] {
+  const buckets = [
+    { key: 'u1400', label: '< 1400', min: 1, max: 1399 },
+    { key: '1400', label: '1400–1599', min: 1400, max: 1599 },
+    { key: '1600', label: '1600–1799', min: 1600, max: 1799 },
+    { key: '1800', label: '1800–1999', min: 1800, max: 1999 },
+    { key: '2000p', label: '2000+', min: 2000, max: 9999 },
+  ];
+
+  return buckets.map((b) => {
+    const bg = games.filter(
+      (g) => !g.opponentEloUnknown && g.opponentElo >= b.min && g.opponentElo <= b.max
+    );
+    const wins = bg.filter((g) => g.playerScore === 1).length;
+    const draws = bg.filter((g) => g.playerScore === 0.5).length;
+    const losses = bg.filter((g) => g.playerScore === 0).length;
+    const score = bg.reduce((acc, g) => acc + g.playerScore, 0);
+    const netElo = Math.round(bg.reduce((acc, g) => acc + g.eloChange, 0) * 10) / 10;
+    const avgOpponentElo =
+      bg.length > 0
+        ? Math.round(bg.reduce((acc, g) => acc + g.opponentElo, 0) / bg.length)
+        : 0;
+    return {
+      key: b.key,
+      label: b.label,
+      games: bg.length,
+      wins,
+      draws,
+      losses,
+      scorePct: bg.length > 0 ? Math.round((score / bg.length) * 100) : 0,
+      avgOpponentElo,
+      performance: calculateFidePerformanceRating(bg),
+      netElo,
+    };
+  });
+}
+
+export interface RoundEnduranceStat {
+  roundNum: number;
+  label: string;
+  games: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  scorePct: number;
+  netElo: number;
+  avgDelta: number;
+}
+
+export function computeRoundEndurance(games: FideGame[]): RoundEnduranceStat[] {
+  const map = new Map<number, FideGame[]>();
+  for (const g of games) {
+    const r = Math.min(9, Math.max(1, Math.round(g.round || 1)));
+    const arr = map.get(r) || [];
+    arr.push(g);
+    map.set(r, arr);
+  }
+
+  return Array.from(map.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([roundNum, rg]) => {
+      const wins = rg.filter((g) => g.playerScore === 1).length;
+      const draws = rg.filter((g) => g.playerScore === 0.5).length;
+      const losses = rg.filter((g) => g.playerScore === 0).length;
+      const score = rg.reduce((acc, g) => acc + g.playerScore, 0);
+      const netElo = Math.round(rg.reduce((acc, g) => acc + g.eloChange, 0) * 10) / 10;
+      return {
+        roundNum,
+        label: roundNum === 9 ? 'R9+' : `R${roundNum}`,
+        games: rg.length,
+        wins,
+        draws,
+        losses,
+        scorePct: Math.round((score / rg.length) * 100),
+        netElo,
+        avgDelta: Math.round((netElo / rg.length) * 10) / 10,
+      };
+    });
+}
+
+export interface EcoFamilyStat {
+  family: 'A' | 'B' | 'C' | 'D' | 'E' | '?';
+  label: string;
+  games: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  winPct: number;
+  scorePct: number;
+  netElo: number;
+  avgMoves: number;
+}
+
+const ECO_FAMILY_TITLES: Record<'A' | 'B' | 'C' | 'D' | 'E' | '?', string> = {
+  A: 'Flanc & Anglaise',
+  B: 'Semi-Ouvertes (Sicilienne, Caro)',
+  C: 'Ouvertes & Française',
+  D: 'Fermées & Grünfeld',
+  E: 'Indiennes (Nimzo, Est-Ind.)',
+  '?': 'Non classé / Libre',
+};
+
+export function computeEcoFamilyBreakdown(games: FideGame[]): EcoFamilyStat[] {
+  const families: Array<'A' | 'B' | 'C' | 'D' | 'E' | '?'> = ['A', 'B', 'C', 'D', 'E', '?'];
+  return families
+    .map((fam) => {
+      const fg = games.filter((g) => {
+        const ch = (g.ecoCode || '').trim().toUpperCase().charAt(0);
+        if (fam === '?') return !['A', 'B', 'C', 'D', 'E'].includes(ch);
+        return ch === fam;
+      });
+      if (fg.length === 0 && fam === '?') return null;
+      const wins = fg.filter((g) => g.playerScore === 1).length;
+      const draws = fg.filter((g) => g.playerScore === 0.5).length;
+      const losses = fg.filter((g) => g.playerScore === 0).length;
+      const score = fg.reduce((acc, g) => acc + g.playerScore, 0);
+      const netElo = Math.round(fg.reduce((acc, g) => acc + g.eloChange, 0) * 10) / 10;
+      const withMoves = fg.filter((g) => (g.movesCount || 0) > 0);
+      const avgMoves =
+        withMoves.length > 0
+          ? Math.round(withMoves.reduce((acc, g) => acc + g.movesCount, 0) / withMoves.length)
+          : 0;
+      return {
+        family: fam,
+        label: ECO_FAMILY_TITLES[fam],
+        games: fg.length,
+        wins,
+        draws,
+        losses,
+        winPct: fg.length > 0 ? Math.round((wins / fg.length) * 100) : 0,
+        scorePct: fg.length > 0 ? Math.round((score / fg.length) * 100) : 0,
+        netElo,
+        avgMoves,
+      };
+    })
+    .filter((x): x is EcoFamilyStat => x !== null);
+}
+
+export interface TerminationStat {
+  termination: GameTermination;
+  labelFr: string;
+  total: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  pct: number;
+}
+
+const TERMINATION_LABELS_FR: Record<GameTermination, string> = {
+  Checkmate: 'Échec et mat',
+  Resignation: 'Abandon',
+  'Time Forfeit': 'Temps écoulé',
+  Agreement: 'Nulle par accord',
+  Stalemate: 'Pat',
+  'Threefold Repetition': 'Triple répétition',
+  'Insufficient Material': 'Matériel insuffisant',
+};
+
+export function getTerminationLabelFr(t: GameTermination): string {
+  return TERMINATION_LABELS_FR[t] || t;
+}
+
+export function computeTerminationBreakdown(games: FideGame[]): TerminationStat[] {
+  const totalGames = games.length || 1;
+  const counts = new Map<GameTermination, { wins: number; draws: number; losses: number }>();
+
+  for (const g of games) {
+    const term = g.termination || 'Resignation';
+    const curr = counts.get(term) || { wins: 0, draws: 0, losses: 0 };
+    if (g.playerScore === 1) curr.wins += 1;
+    else if (g.playerScore === 0.5) curr.draws += 1;
+    else curr.losses += 1;
+    counts.set(term, curr);
+  }
+
+  return Array.from(counts.entries())
+    .map(([termination, c]) => {
+      const total = c.wins + c.draws + c.losses;
+      return {
+        termination,
+        labelFr: getTerminationLabelFr(termination),
+        total,
+        wins: c.wins,
+        draws: c.draws,
+        losses: c.losses,
+        pct: Math.round((total / totalGames) * 100),
+      };
+    })
+    .sort((a, b) => b.total - a.total);
+}
+
+export function getHighestRatedWin(games: FideGame[]): {
+  bestWin: FideGame | null;
+  bestDraw: FideGame | null;
+} {
+  const ratedWins = games
+    .filter((g) => g.playerScore === 1 && !g.opponentEloUnknown && g.opponentElo > 0)
+    .sort((a, b) => b.opponentElo - a.opponentElo);
+  const ratedDraws = games
+    .filter((g) => g.playerScore === 0.5 && !g.opponentEloUnknown && g.opponentElo > 0)
+    .sort((a, b) => b.opponentElo - a.opponentElo);
+  return {
+    bestWin: ratedWins[0] || null,
+    bestDraw: ratedDraws[0] || null,
+  };
+}
+
+export function estimateTargetEloProgress(
+  currentElo: number,
+  targetElo: number,
+  kFactor: 10 | 20 | 40,
+  recentScoreRate = 0.6
+): {
+  gap: number;
+  reached: boolean;
+  estimatedGamesAtEqualElo: number;
+  pointsPerNetWin: number;
+} {
+  const gap = Math.round(targetElo - currentElo);
+  if (gap <= 0) {
+    return { gap: 0, reached: true, estimatedGamesAtEqualElo: 0, pointsPerNetWin: kFactor * 0.5 };
+  }
+  // At equal Elo (E(D)=0.5), each game at scoreRate p yields kFactor * (p - 0.5)
+  const effectiveMargin = Math.max(0.05, recentScoreRate - 0.5);
+  const expectedGainPerGame = kFactor * effectiveMargin;
+  return {
+    gap,
+    reached: false,
+    estimatedGamesAtEqualElo: Math.ceil(gap / expectedGainPerGame),
+    pointsPerNetWin: kFactor * 0.5,
+  };
+}

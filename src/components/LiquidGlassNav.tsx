@@ -237,25 +237,23 @@ export const MobileLiquidDock: React.FC<MobileLiquidDockProps> = ({
       className="md:hidden fixed bottom-2.5 inset-x-2.5 z-40 pb-safe pointer-events-none select-none"
     >
       <div className="relative max-w-md mx-auto pointer-events-auto">
-        {/* Loupe Liquid Glass flottante au-dessus du doigt pendant le glissement */}
         {isDragging && (
           <div
             style={{
               left: `${((displayFraction + 0.5) / slots.length) * 100}%`,
               transform: 'translateX(-50%)',
             }}
-            className="absolute -top-11 z-50 px-3 py-1 rounded-full liquid-glass-dock text-[11px] font-semibold text-[#F3F5F8] whitespace-nowrap pointer-events-none flex items-center gap-1.5 shadow-xl"
+            className="absolute -top-11 z-50 px-3 py-1 rounded-lg liquid-glass-dock text-[11px] font-semibold text-[#F1F5F9] whitespace-nowrap pointer-events-none flex items-center gap-1.5 shadow-xl"
           >
             <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                isGoldLens ? 'bg-[#D4A853]' : 'bg-emerald-400'
+              className={`w-1.5 h-1.5 rounded-sm ${
+                isGoldLens ? 'bg-[#E5A93C]' : 'bg-emerald-400'
               }`}
             />
             <span>{highlightedSlot.fullLabel}</span>
           </div>
         )}
 
-        {/* Dock Liquid Glass */}
         <div
           ref={trackRef}
           onPointerDown={handlePointerDown}
@@ -263,9 +261,8 @@ export const MobileLiquidDock: React.FC<MobileLiquidDockProps> = ({
           onPointerUp={(e) => finishDrag(e, false)}
           onPointerCancel={(e) => finishDrag(e, true)}
           style={{ touchAction: 'none' }}
-          className="relative grid grid-cols-6 items-stretch p-1 rounded-[24px] liquid-glass-dock overflow-hidden cursor-grab active:cursor-grabbing"
+          className="relative grid grid-cols-6 items-stretch p-1 rounded-2xl liquid-glass-dock overflow-hidden cursor-grab active:cursor-grabbing"
         >
-          {/* Lentille Liquid Glass mobile glissante */}
           <div
             aria-hidden="true"
             style={{
@@ -277,7 +274,7 @@ export const MobileLiquidDock: React.FC<MobileLiquidDockProps> = ({
                 ? 'transform 0ms linear'
                 : 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
-            className={`absolute top-1 bottom-1 left-1 rounded-[19px] pointer-events-none ${
+            className={`absolute top-1 bottom-1 left-1 rounded-xl pointer-events-none ${
               isGoldLens ? 'liquid-glass-lens-gold' : 'liquid-glass-lens'
             }`}
           />
@@ -297,7 +294,6 @@ export const MobileLiquidDock: React.FC<MobileLiquidDockProps> = ({
                 aria-label={slot.fullLabel}
                 aria-current={isHighlighted ? 'page' : undefined}
                 onClick={(e) => {
-                  // Géré par pointerUp sauf navigation clavier (detail === 0)
                   if (e.detail === 0) {
                     commitSlot(idx);
                   }
@@ -317,17 +313,17 @@ export const MobileLiquidDock: React.FC<MobileLiquidDockProps> = ({
                     className={`w-[19px] h-[19px] transition-colors duration-150 ${
                       isHighlighted
                         ? slot.tone === 'gold'
-                          ? 'text-[#E5C178]'
-                          : 'text-[#F3F5F8]'
-                        : 'text-[#8F9CB0]'
+                          ? 'text-[#F5CC7B]'
+                          : 'text-[#F1F5F9]'
+                        : 'text-[#94A3B8]'
                     }`}
                   />
                   {slot.badge !== undefined && (
                     <span
-                      className={`absolute -top-1.5 -right-2.5 min-w-[15px] h-[15px] px-1 rounded-full text-[9px] font-mono font-bold leading-none inline-flex items-center justify-center border border-[#0D1016] ${
+                      className={`absolute -top-1.5 -right-2.5 min-w-[15px] h-[15px] px-1 rounded-md text-[9px] font-mono font-bold leading-none inline-flex items-center justify-center border border-[#07090C] ${
                         slot.id === 'more'
                           ? 'bg-rose-500 text-white'
-                          : 'bg-[#D4A853] text-[#090B0E]'
+                          : 'bg-[#E5A93C] text-[#07090C]'
                       }`}
                     >
                       {slot.badge > 99 ? '99+' : slot.badge}
@@ -339,9 +335,9 @@ export const MobileLiquidDock: React.FC<MobileLiquidDockProps> = ({
                   className={`text-[10px] font-semibold tracking-tight truncate max-w-full transition-colors duration-150 ${
                     isHighlighted
                       ? slot.tone === 'gold'
-                        ? 'text-[#E5C178]'
-                        : 'text-[#F3F5F8]'
-                      : 'text-[#8F9CB0]'
+                        ? 'text-[#F5CC7B]'
+                        : 'text-[#F1F5F9]'
+                      : 'text-[#94A3B8]'
                   }`}
                 >
                   {slot.shortLabel}
@@ -519,54 +515,51 @@ export const DesktopLiquidRail: React.FC<DesktopLiquidRailProps> = ({
   const isGoldLens = highlightedItem.tone === 'gold';
 
   return (
-    <aside className="hidden md:flex md:fixed md:inset-y-0 md:left-0 md:w-[76px] xl:w-[236px] liquid-glass-rail flex-col justify-between py-4 px-2.5 xl:px-3.5 z-30 select-none">
-      <div className="flex flex-col items-center xl:items-stretch gap-3 w-full">
-        {/* Marque */}
+    <aside className="hidden md:flex md:fixed md:inset-y-0 md:left-0 md:w-[76px] xl:w-[236px] liquid-glass-rail flex-col justify-between py-3.5 px-2.5 xl:px-3 z-30 select-none">
+      <div className="flex flex-col items-center xl:items-stretch gap-2.5 w-full">
         <button
           type="button"
           onClick={() => onSelectTab('dashboard')}
           aria-label="FIDE Chess Ledger — Accueil"
           data-tooltip="FIDE Chess Ledger — Accueil"
           data-tooltip-pos="right"
-          className="w-11 h-11 xl:w-full xl:h-auto xl:px-2.5 xl:py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.09] flex items-center justify-center xl:justify-start gap-3 transition-colors cursor-pointer"
+          className="w-11 h-11 xl:w-full xl:h-auto xl:px-2.5 xl:py-2 rounded-lg bg-[#181D27]/70 hover:bg-[#1E2532] border border-[#263040] flex items-center justify-center xl:justify-start gap-2.5 transition-colors cursor-pointer"
         >
-          <ChessCrest className="w-6 h-6 text-[#D4A853] shrink-0" />
+          <ChessCrest className="w-6 h-6 text-[#E5A93C] shrink-0" />
           <div className="hidden xl:block text-left min-w-0">
-            <div className="font-display text-sm font-semibold text-[#F3F5F8] leading-tight truncate">
+            <div className="font-display text-sm font-bold text-[#F1F5F9] leading-tight truncate">
               FIDE Ledger
             </div>
-            <div className="text-[11px] text-[#8F9CB0] truncate">
-              Carnet d’échecs
+            <div className="text-[11px] text-[#94A3B8] truncate">
+              Carnet officiel
             </div>
           </div>
         </button>
 
-        {/* Profil Rapide */}
         <button
           type="button"
           onClick={onOpenProfileModal}
           aria-label={`${profile?.displayName || 'Mon Profil'} · Std ${currentStd}`}
           data-tooltip={`${profile?.displayName || 'Profil'} · Std ${currentStd}`}
           data-tooltip-pos="right"
-          className="w-11 h-11 xl:w-full xl:h-auto xl:px-2.5 xl:py-2 rounded-xl bg-white/[0.025] hover:bg-white/[0.06] border border-white/[0.07] flex items-center justify-center xl:justify-between gap-2.5 transition-colors cursor-pointer"
+          className="w-11 h-11 xl:w-full xl:h-auto xl:px-2.5 xl:py-2 rounded-lg bg-[#0D1015]/80 hover:bg-[#181D27] border border-[#222A36] flex items-center justify-center xl:justify-between gap-2.5 transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <FederationFlag code={profile?.federation || 'FRA'} size="sm" />
             <div className="hidden xl:block text-left min-w-0">
-              <div className="text-xs font-semibold text-[#F3F5F8] truncate">
+              <div className="text-xs font-semibold text-[#F1F5F9] truncate">
                 {profile?.displayName || 'Mon Profil'}
               </div>
-              <div className="text-[11px] font-mono text-emerald-400">
+              <div className="text-[11px] font-mono tabular-nums text-emerald-400 font-semibold">
                 Std {currentStd}
               </div>
             </div>
           </div>
-          <UserCheck className="hidden xl:block w-3.5 h-3.5 text-[#697588] shrink-0" />
+          <UserCheck className="hidden xl:block w-3.5 h-3.5 text-[#64748B] shrink-0" />
         </button>
 
-        <div className="w-7 xl:w-full h-px bg-white/[0.07] my-0.5" />
+        <div className="w-7 xl:w-full h-px bg-[#222A36] my-0.5" />
 
-        {/* Navigation Principale Liquid Glass avec Glisser Vertical */}
         <nav
           ref={navRef}
           aria-label="Navigation principale Liquid Glass"
@@ -575,9 +568,8 @@ export const DesktopLiquidRail: React.FC<DesktopLiquidRailProps> = ({
           onPointerUp={(e) => finishDrag(e, false)}
           onPointerCancel={(e) => finishDrag(e, true)}
           style={{ touchAction: 'none' }}
-          className="relative flex flex-col items-center xl:items-stretch w-full rounded-2xl p-1 bg-white/[0.02] border border-white/[0.05] cursor-grab active:cursor-grabbing"
+          className="relative flex flex-col items-center xl:items-stretch w-full rounded-xl p-1 bg-[#0D1015]/70 border border-[#222A36] cursor-grab active:cursor-grabbing"
         >
-          {/* Lentille Liquid Glass verticale */}
           <div
             aria-hidden="true"
             style={{
@@ -589,7 +581,7 @@ export const DesktopLiquidRail: React.FC<DesktopLiquidRailProps> = ({
                 ? 'transform 0ms linear'
                 : 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
-            className={`absolute left-1 right-1 top-1 rounded-xl pointer-events-none ${
+            className={`absolute left-1 right-1 top-1 rounded-lg pointer-events-none ${
               isGoldLens ? 'liquid-glass-lens-gold' : 'liquid-glass-lens'
             }`}
           />
@@ -612,21 +604,21 @@ export const DesktopLiquidRail: React.FC<DesktopLiquidRailProps> = ({
                     onSelectTab(item.id);
                   }
                 }}
-                className="relative z-10 flex items-center justify-center xl:justify-between gap-2.5 h-11 px-2.5 rounded-xl text-xs font-medium bg-transparent cursor-pointer focus-visible:outline-none"
+                className="relative z-10 flex items-center justify-center xl:justify-between gap-2.5 h-10 px-2.5 rounded-lg text-xs font-medium bg-transparent cursor-pointer focus-visible:outline-none"
               >
                 <span className="flex items-center justify-center xl:justify-start gap-2.5 min-w-0">
                   <Icon
                     className={`w-4 h-4 shrink-0 transition-transform duration-150 ${
                       isHighlighted
                         ? `${
-                            isGold ? 'text-[#E5C178]' : 'text-emerald-400'
+                            isGold ? 'text-[#F5CC7B]' : 'text-emerald-400'
                           } scale-110`
-                        : 'text-[#8F9CB0]'
+                        : 'text-[#94A3B8]'
                     }`}
                   />
                   <span
                     className={`hidden xl:inline truncate transition-colors ${
-                      isHighlighted ? 'text-[#F3F5F8] font-semibold' : 'text-[#8F9CB0]'
+                      isHighlighted ? 'text-[#F1F5F9] font-semibold' : 'text-[#94A3B8]'
                     }`}
                   >
                     {item.label}
@@ -639,14 +631,14 @@ export const DesktopLiquidRail: React.FC<DesktopLiquidRailProps> = ({
                       className={`hidden xl:inline font-mono text-[11px] tabular-nums ${
                         isHighlighted
                           ? isGold
-                            ? 'text-[#E5C178] font-semibold'
+                            ? 'text-[#F5CC7B] font-semibold'
                             : 'text-emerald-300 font-semibold'
-                          : 'text-[#697588]'
+                          : 'text-[#64748B]'
                       }`}
                     >
                       {item.badge}
                     </span>
-                    <span className="xl:hidden absolute top-1.5 right-1.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[#D4A853] text-[#090B0E] text-[9px] font-mono font-bold leading-none inline-flex items-center justify-center">
+                    <span className="xl:hidden absolute top-1.5 right-1.5 min-w-[15px] h-[15px] px-1 rounded-md bg-[#E5A93C] text-[#07090C] text-[9px] font-mono font-bold leading-none inline-flex items-center justify-center">
                       {item.badge > 99 ? '99+' : item.badge}
                     </span>
                   </>
@@ -657,8 +649,7 @@ export const DesktopLiquidRail: React.FC<DesktopLiquidRailProps> = ({
         </nav>
       </div>
 
-      {/* Bas du Rail : Sync, Profil & Déconnexion */}
-      <div className="flex flex-col items-center xl:items-stretch gap-2 pt-3 border-t border-white/[0.07] w-full">
+      <div className="flex flex-col items-center xl:items-stretch gap-2 pt-3 border-t border-[#222A36] w-full">
         <div className="flex flex-col items-center gap-2 xl:hidden">
           <IconButton
             variant="surface"
@@ -705,12 +696,12 @@ export const DesktopLiquidRail: React.FC<DesktopLiquidRailProps> = ({
             type="button"
             disabled={isAnySyncing}
             onClick={onRefreshCloud}
-            className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] text-xs text-[#CBD5E1] transition-colors cursor-pointer disabled:opacity-50"
+            className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#181D27]/70 hover:bg-[#1E2532] border border-[#263040] text-xs text-[#CBD5E1] transition-colors cursor-pointer disabled:opacity-50"
           >
             <span className="flex items-center gap-2">
               <RefreshCw
                 className={`w-3.5 h-3.5 ${
-                  isAnySyncing ? 'animate-spin text-emerald-400' : 'text-[#8F9CB0]'
+                  isAnySyncing ? 'animate-spin text-emerald-400' : 'text-[#94A3B8]'
                 }`}
               />
               <span>{isAnySyncing ? 'Synchronisation...' : 'Actualiser Cloud'}</span>
@@ -721,7 +712,7 @@ export const DesktopLiquidRail: React.FC<DesktopLiquidRailProps> = ({
           <button
             type="button"
             onClick={onLogout}
-            className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-500/8 hover:bg-rose-500/15 border border-rose-500/20 text-xs font-medium text-rose-300 transition-colors cursor-pointer"
+            className="flex items-center gap-2 px-3 py-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-xs font-medium text-rose-300 transition-colors cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>Déconnexion</span>
@@ -774,7 +765,7 @@ export const MobileLiquidMoreSheet: React.FC<MobileLiquidMoreSheetProps> = ({
 
   return (
     <div
-      className="md:hidden fixed inset-0 z-50 flex flex-col justify-end bg-black/70 backdrop-blur-xs"
+      className="md:hidden fixed inset-0 z-50 flex flex-col justify-end bg-black/75 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
@@ -785,10 +776,9 @@ export const MobileLiquidMoreSheet: React.FC<MobileLiquidMoreSheetProps> = ({
               ? 'none'
               : 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
         }}
-        className="liquid-glass-sheet rounded-t-3xl p-5 pb-safe space-y-4 shadow-2xl"
+        className="liquid-glass-sheet rounded-t-2xl p-5 pb-safe space-y-4 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Poignée interactive glissable vers le bas */}
         <div
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -821,16 +811,16 @@ export const MobileLiquidMoreSheet: React.FC<MobileLiquidMoreSheetProps> = ({
           <div className="w-11 h-1.5 rounded-full bg-white/25 mx-auto" />
         </div>
 
-        <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-white/[0.04] border border-white/[0.09]">
+        <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0D1015] border border-[#222A36]">
           <div className="flex items-center gap-3 min-w-0">
             <FederationFlag code={profile?.federation || 'FRA'} size="md" />
             <div className="min-w-0">
-              <div className="font-display font-semibold text-sm text-[#F3F5F8] truncate">
+              <div className="font-display font-bold text-sm text-[#F1F5F9] truncate">
                 {profile?.displayName || 'Mon Profil FIDE'}
               </div>
-              <div className="text-[11px] font-mono text-[#9BA7B8] mt-0.5">
+              <div className="text-[11px] font-mono tabular-nums text-[#94A3B8] mt-0.5">
                 Std <span className="text-emerald-400 font-bold">{currentStd}</span> · Rap{' '}
-                <span className="text-[#D4A853] font-bold">{currentRapid}</span> · Blz{' '}
+                <span className="text-[#E5A93C] font-bold">{currentRapid}</span> · Blz{' '}
                 <span className="text-sky-400 font-bold">{currentBlitz}</span>
               </div>
             </div>
@@ -856,17 +846,17 @@ export const MobileLiquidMoreSheet: React.FC<MobileLiquidMoreSheetProps> = ({
               onClose();
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className={`p-3.5 rounded-2xl border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+            className={`p-3.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
               activeTab === 'friendly'
-                ? 'liquid-glass-lens-gold text-[#F3F5F8]'
-                : 'bg-white/[0.04] border-white/[0.08] text-[#CBD5E1]'
+                ? 'liquid-glass-lens-gold text-[#F1F5F9]'
+                : 'bg-[#12161E] border-[#222A36] text-[#CBD5E1]'
             }`}
           >
             <div className="flex items-center gap-2.5 min-w-0">
-              <Coffee className="w-4 h-4 text-[#D4A853] shrink-0" />
+              <Coffee className="w-4 h-4 text-[#E5A93C] shrink-0" />
               <div className="min-w-0">
                 <div className="font-bold truncate">Amical</div>
-                <div className="text-[10px] text-[#8F9CB0]">
+                <div className="text-[10px] font-mono text-[#94A3B8]">
                   {friendlyGamesCount} partie(s)
                 </div>
               </div>
@@ -880,17 +870,17 @@ export const MobileLiquidMoreSheet: React.FC<MobileLiquidMoreSheetProps> = ({
               onClose();
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className={`p-3.5 rounded-2xl border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+            className={`p-3.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
               activeTab === 'settings'
-                ? 'liquid-glass-lens text-[#F3F5F8]'
-                : 'bg-white/[0.04] border-white/[0.08] text-[#CBD5E1]'
+                ? 'liquid-glass-lens text-[#F1F5F9]'
+                : 'bg-[#12161E] border-[#222A36] text-[#CBD5E1]'
             }`}
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <Settings className="w-4 h-4 text-emerald-400 shrink-0" />
               <div className="min-w-0">
                 <div className="font-bold truncate">Paramètres</div>
-                <div className="text-[10px] text-[#8F9CB0]">
+                <div className="text-[10px] font-mono text-[#94A3B8]">
                   Firebase &amp; Cache
                 </div>
               </div>
@@ -904,7 +894,7 @@ export const MobileLiquidMoreSheet: React.FC<MobileLiquidMoreSheetProps> = ({
               onRefreshCloud();
               onClose();
             }}
-            className="p-3.5 rounded-2xl border bg-white/[0.04] border-white/[0.08] text-[#CBD5E1] text-left flex items-center gap-2.5 cursor-pointer disabled:opacity-50"
+            className="p-3.5 rounded-xl border bg-[#12161E] border-[#222A36] text-[#CBD5E1] text-left flex items-center gap-2.5 cursor-pointer disabled:opacity-50"
           >
             <RefreshCw
               className={`w-4 h-4 text-sky-400 shrink-0 ${
@@ -913,7 +903,7 @@ export const MobileLiquidMoreSheet: React.FC<MobileLiquidMoreSheetProps> = ({
             />
             <div>
               <div className="font-bold">Synchroniser</div>
-              <div className="text-[10px] text-[#8F9CB0]">Cloud Firestore</div>
+              <div className="text-[10px] font-mono text-[#94A3B8]">Cloud Firestore</div>
             </div>
           </button>
 
@@ -923,7 +913,7 @@ export const MobileLiquidMoreSheet: React.FC<MobileLiquidMoreSheetProps> = ({
               onClose();
               onLogout();
             }}
-            className="p-3.5 rounded-2xl border bg-rose-500/12 border-rose-500/30 text-rose-300 text-left flex items-center gap-2.5 cursor-pointer"
+            className="p-3.5 rounded-xl border bg-rose-500/12 border-rose-500/30 text-rose-300 text-left flex items-center gap-2.5 cursor-pointer"
           >
             <LogOut className="w-4 h-4 text-rose-400 shrink-0" />
             <div>
@@ -936,7 +926,7 @@ export const MobileLiquidMoreSheet: React.FC<MobileLiquidMoreSheetProps> = ({
         <button
           type="button"
           onClick={onClose}
-          className="w-full py-3 rounded-xl bg-white/[0.05] border border-white/[0.1] text-xs font-semibold text-[#CBD5E1] cursor-pointer"
+          className="w-full py-3 rounded-lg bg-[#181D27] border border-[#263040] text-xs font-semibold text-[#CBD5E1] cursor-pointer"
         >
           Fermer le menu
         </button>

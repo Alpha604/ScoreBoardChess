@@ -8,6 +8,8 @@ import { onAuthStateChanged, signOut, User } from 'firebase/auth';
 import {
   AlertCircle,
   ArrowUpRight,
+  Award,
+  BarChart3,
   Coffee,
   Database,
   Download,
@@ -18,6 +20,7 @@ import {
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
+  Swords,
   Trophy,
   Unlock,
   UploadCloud,
@@ -43,6 +46,8 @@ import { LoginSection } from './components/LoginSection';
 import { PlayersSection } from './components/PlayersSection';
 import { ProfileModal } from './components/ProfileModal';
 import { SettingsSection } from './components/SettingsSection';
+import { SmartGameEntryModal } from './components/SmartGameEntryModal';
+import { MonthlyDeltaBarChart } from './components/StatisticsCharts';
 import { StatisticsSection } from './components/StatisticsSection';
 import { TournamentsSection } from './components/TournamentsSection';
 import { TwoFactorChallengeModal } from './components/TwoFactorChallengeModal';
@@ -100,7 +105,11 @@ import {
   Tournament,
   TwoFactorAuthConfig,
 } from './types/fide';
-import { calculateFidePerformanceRating } from './utils/fideMath';
+import {
+  calculateFidePerformanceRating,
+  computeGameStreaks,
+  getHighestRatedWin,
+} from './utils/fideMath';
 import {
   formatPlayerNameDisplay,
   formatPlayerNameLastFirst,
@@ -132,6 +141,7 @@ export default function App() {
   const [selectedTournamentFilter, setSelectedTournamentFilter] = useState<string>('');
   const [selectedOpponentId, setSelectedOpponentId] = useState<string | null>(null);
   const [inspectedGame, setInspectedGame] = useState<FideGame | null>(null);
+  const [isDashboardNewGameOpen, setIsDashboardNewGameOpen] = useState<boolean>(false);
 
   // Sauvegarde en mémoire de l'éventuel cache local pré-existant (utile pour migration 1-clic)
   const initialLocalBackupRef = useRef<{
@@ -1918,6 +1928,8 @@ export default function App() {
     const netEloTotal =
       Math.round((gamesNet + manualTournamentsNet) * 10) / 10;
     const globalPerf = calculateFidePerformanceRating(games);
+    const streaks = computeGameStreaks(games);
+    const scalp = getHighestRatedWin(games);
 
     return {
       currentStd,
@@ -1932,6 +1944,8 @@ export default function App() {
       lossPct,
       netEloTotal,
       globalPerf,
+      streaks,
+      scalp,
     };
   }, [ratingHistory, profile, games, tournaments]);
 
@@ -1982,7 +1996,7 @@ export default function App() {
     isLoading || isSyncing || isSyncingFriendly || isMigratingLegacy;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#090B0E] text-[#F3F5F8]">
+    <div className="min-h-screen flex flex-col bg-[#07090C] text-[#F1F5F9]">
       {/* BARRE LATÉRALE LIQUID GLASS FIXE AU SCROLL (Glissable verticalement au doigt / pointeur) */}
       <DesktopLiquidRail
         activeTab={activeTab}
@@ -2016,19 +2030,19 @@ export default function App() {
           }}
           className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
         >
-          <div className="w-9 h-9 rounded-xl bg-[#171C26] border border-[#D4A853]/30 flex items-center justify-center shrink-0">
-            <ChessCrest className="w-5 h-5 text-[#D4A853]" />
+          <div className="w-9 h-9 rounded-lg bg-[#181D27] border border-[#E5A93C]/35 flex items-center justify-center shrink-0">
+            <ChessCrest className="w-5 h-5 text-[#E5A93C]" />
           </div>
           <div className="min-w-0">
-            <div className="font-display text-sm font-semibold text-[#F3F5F8] truncate leading-tight">
+            <div className="font-display text-sm font-bold text-[#F1F5F9] truncate leading-tight">
               {activeSectionMeta[activeTab].title}
             </div>
-            <div className="text-[10px] font-mono text-[#8F9CB0] flex items-center gap-1.5 truncate">
+            <div className="text-[10px] font-mono tabular-nums text-[#94A3B8] flex items-center gap-1.5 truncate">
               <span className="text-emerald-400 font-bold">
                 Std {dashboardStats.currentStd}
               </span>
               <span className="text-[#3A4558]">·</span>
-              <span className="text-[#D4A853]">
+              <span className="text-[#E5A93C]">
                 Rap {dashboardStats.currentRapid}
               </span>
               <span className="text-[#3A4558]">·</span>
@@ -2040,6 +2054,16 @@ export default function App() {
         </button>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          <IconButton
+            variant="primary"
+            size="sm"
+            tooltipPos="bottom"
+            label="Saisie rapide d'une partie"
+            onClick={() => setIsDashboardNewGameOpen(true)}
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </IconButton>
+
           <IconButton
             variant={isReadOnlyLock ? 'gold' : 'surface'}
             size="sm"
@@ -2096,7 +2120,7 @@ export default function App() {
             type="button"
             onClick={() => setIsProfileModalOpen(true)}
             aria-label="Profil joueur"
-            className="w-8 h-8 rounded-lg bg-[#171C26] border border-[#242C3B] flex items-center justify-center cursor-pointer"
+            className="w-8 h-8 rounded-lg bg-[#181D27] border border-[#263040] flex items-center justify-center cursor-pointer"
           >
             <FederationFlag code={profile?.federation || 'FRA'} size="xs" />
           </button>
@@ -2109,21 +2133,21 @@ export default function App() {
           {/* Barre Contextuelle Liquid Glass Sticky (Desktop) */}
           <header className="hidden md:flex h-14 liquid-glass-bar sticky top-0 z-20 px-7 lg:px-10 items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
-              <h2 className="font-display text-base font-semibold text-[#F3F5F8] tracking-tight truncate">
+              <h2 className="font-display text-base font-bold text-[#F1F5F9] tracking-tight truncate uppercase">
                 {activeSectionMeta[activeTab].title}
               </h2>
               <span className="text-[#3A4558]" aria-hidden="true">
                 /
               </span>
-              <span className="text-xs text-[#8F9CB0] truncate">
+              <span className="text-xs text-[#94A3B8] truncate">
                 {activeSectionMeta[activeTab].subtitle}
               </span>
             </div>
 
             <div className="flex items-center gap-3 shrink-0">
-              <div className="hidden lg:flex items-center gap-2 text-xs font-mono text-[#8F9CB0]">
+              <div className="hidden lg:flex items-center gap-2 text-xs font-mono tabular-nums text-[#94A3B8]">
                 <FederationFlag code={profile?.federation || 'FRA'} size="xs" />
-                <span className="text-[#F3F5F8] font-semibold">
+                <span className="text-[#F1F5F9] font-semibold">
                   {profile?.displayName || 'Profil'}
                 </span>
                 <span className="text-[#3A4558]">·</span>
@@ -2131,7 +2155,7 @@ export default function App() {
                   Std {dashboardStats.currentStd}
                 </span>
                 <span className="text-[#3A4558]">·</span>
-                <span className="text-[#D4A853]">
+                <span className="text-[#E5A93C]">
                   Rap {dashboardStats.currentRapid}
                 </span>
                 <span className="text-[#3A4558]">·</span>
@@ -2140,7 +2164,7 @@ export default function App() {
                 </span>
               </div>
 
-              <div className="h-4 w-px bg-[#202734] hidden lg:block" />
+              <div className="h-4 w-px bg-[#222A36] hidden lg:block" />
 
               <div className="flex items-center gap-1.5">
                 <IconButton
@@ -2165,8 +2189,8 @@ export default function App() {
                   variant="primary"
                   size="sm"
                   tooltipPos="bottom"
-                  label="Nouveau tournoi ou partie"
-                  onClick={() => setActiveTab('tournaments')}
+                  label="Enregistrer une nouvelle partie (PGN / FIDE)"
+                  onClick={() => setIsDashboardNewGameOpen(true)}
                 >
                   <Plus className="w-4 h-4" />
                 </IconButton>
@@ -2193,14 +2217,14 @@ export default function App() {
             </div>
           </header>
 
-          <main className="max-w-[1280px] w-full mx-auto px-3 sm:px-7 lg:px-10 py-5 sm:py-7 space-y-6">
+          <main className="max-w-[1320px] w-full mx-auto px-3 sm:px-7 lg:px-10 py-5 sm:py-7 space-y-6">
             {/* BANNIÈRE VERROU LECTURE SEULE */}
             {isReadOnlyLock && (
-              <div className="p-3.5 bg-[#D4A853]/10 border border-[#D4A853]/35 rounded-xl flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-2.5 text-[#F3F5F8]">
-                  <Lock className="w-4 h-4 text-[#D4A853] shrink-0" />
+              <div className="p-3.5 bg-[#E5A93C]/10 border border-[#E5A93C]/35 rounded-xl flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-2.5 text-[#F1F5F9]">
+                  <Lock className="w-4 h-4 text-[#E5A93C] shrink-0" />
                   <span>
-                    <strong className="text-[#D4A853]">
+                    <strong className="text-[#E5A93C]">
                       Mode Lecture Seule actif :
                     </strong>{' '}
                     toutes les suppressions et modifications sont bloquées contre les fausses manipulations.
@@ -2209,7 +2233,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleToggleReadOnlyLock}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#D4A853] hover:bg-[#E1B968] text-[#110D05] font-bold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E5A93C] hover:bg-[#FCD34D] text-[#07090C] font-bold transition-colors cursor-pointer"
                 >
                   <Unlock className="w-3.5 h-3.5" />
                   <span>Déverrouiller l’édition</span>
@@ -2219,11 +2243,11 @@ export default function App() {
 
             {/* BANNIÈRE FILE DE SECOURS HORS-LIGNE */}
             {(pendingSync.fide.pending || pendingSync.friendly.pending) && (
-              <div className="p-4 bg-[#D4A853]/12 border border-[#D4A853]/45 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                <div className="flex items-start gap-2.5 text-[#F3F5F8]">
-                  <ShieldAlert className="w-4 h-4 text-[#D4A853] shrink-0 mt-0.5" />
+              <div className="p-4 bg-[#E5A93C]/12 border border-[#E5A93C]/45 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="flex items-start gap-2.5 text-[#F1F5F9]">
+                  <ShieldAlert className="w-4 h-4 text-[#E5A93C] shrink-0 mt-0.5" />
                   <div>
-                    <div className="font-bold text-[#D4A853]">
+                    <div className="font-bold text-[#E5A93C]">
                       Modifications enregistrées localement en attente d’envoi vers Firebase
                     </div>
                     <div className="text-[#CBD5E1] mt-0.5">
@@ -2235,7 +2259,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => handleExportBackupFile('combined')}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#171C26] border border-[#2A3344] text-[#F3F5F8] font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#181D27] border border-[#263040] text-[#F1F5F9] font-semibold cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Sauvegarde .JSON</span>
@@ -2293,13 +2317,13 @@ export default function App() {
               games.length === 0 &&
               tournaments.length === 0 &&
               ratingHistory.length === 0 && (
-                <div className="bg-[#11151C] border border-[#D4A853]/35 rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="ind-panel p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-[#E5A93C]/35">
                   <div className="space-y-1 max-w-2xl">
-                    <h2 className="font-display text-base font-semibold text-[#F3F5F8] flex items-center gap-2">
-                      <Flame className="w-4 h-4 text-[#D4A853]" />
+                    <h2 className="font-display text-base font-bold text-[#F1F5F9] flex items-center gap-2">
+                      <Flame className="w-4 h-4 text-[#E5A93C]" />
                       Base Firebase Cloud Firestore prête ({firebaseUser.email || currentUid})
                     </h2>
-                    <p className="text-xs text-[#9BA7B8]">
+                    <p className="text-xs text-[#94A3B8]">
                       Importez en 1 clic vos anciennes données JSONBin ou votre cache local vers Firebase, ou démarrez avec des données d’exemple.
                     </p>
                   </div>
@@ -2312,7 +2336,7 @@ export default function App() {
                           type="button"
                           disabled={isAnySyncing}
                           onClick={handleImportLocalCacheToFirebase}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                         >
                           <UploadCloud className="w-3.5 h-3.5" />
                           <span>Importer le cache local</span>
@@ -2322,7 +2346,7 @@ export default function App() {
                       type="button"
                       disabled={isAnySyncing}
                       onClick={() => handleMigrateFromLegacyJsonBin({ mode: 'merge' })}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#06130E] text-xs font-bold cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#06130E] text-xs font-bold cursor-pointer disabled:opacity-50"
                     >
                       <UploadCloud
                         className={`w-3.5 h-3.5 ${
@@ -2363,8 +2387,8 @@ export default function App() {
             {/* ONGLET 1 : DASHBOARD CLASSÉ FIDE */}
             {activeTab === 'dashboard' && (
               <div className="space-y-6">
-                {/* Héro Joueur Atelier & Bandeau KPI Sans Cartes Imbriquées */}
-                <div className="bg-[#11151C] border border-[#202734] rounded-2xl overflow-hidden">
+                {/* Héro Joueur Machined Steel & Bandeau 6 KPI */}
+                <div className="ind-panel overflow-hidden">
                   <div className="relative p-6 sm:p-8 overflow-hidden">
                     {!bannerImgFailed ? (
                       <img
@@ -2372,19 +2396,19 @@ export default function App() {
                         alt="Cavalier Staunton en bronze sur échiquier sombre"
                         referrerPolicy="no-referrer"
                         onError={() => setBannerImgFailed(true)}
-                        className="absolute inset-0 w-full h-full object-cover object-right opacity-65"
+                        className="absolute inset-0 w-full h-full object-cover object-right opacity-60"
                       />
                     ) : (
                       <div className="absolute inset-0 chess-grid-subtle" />
                     )}
                     <div
-                      className="absolute inset-0 bg-gradient-to-r from-[#11151C] via-[#11151C]/90 to-[#11151C]/45"
+                      className="absolute inset-0 bg-gradient-to-r from-[#12161E] via-[#12161E]/92 to-[#12161E]/45"
                       aria-hidden="true"
                     />
 
                     <div className="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-5">
                       <div className="space-y-2 max-w-2xl">
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-[#9BA7B8] font-mono">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-[#94A3B8] font-mono">
                           <FederationFlag
                             code={profile?.federation || 'FRA'}
                             size="sm"
@@ -2395,7 +2419,7 @@ export default function App() {
                           </span>
                           <span>
                             FIDE{' '}
-                            <strong className="text-[#F3F5F8]">
+                            <strong className="text-[#F1F5F9]">
                               {profile?.fideId || '—'}
                             </strong>
                           </span>
@@ -2404,14 +2428,14 @@ export default function App() {
                           </span>
                           <span>
                             FFE{' '}
-                            <strong className="text-[#F3F5F8]">
+                            <strong className="text-[#F1F5F9]">
                               {profile?.ffeId || '—'}
                             </strong>
                           </span>
                           <span className="text-[#3A4558]" aria-hidden="true">
                             ·
                           </span>
-                          <span className="text-[#D4A853]">
+                          <span className="text-[#E5A93C]">
                             K={profile?.kFactor || 20}
                           </span>
                           {profile?.club && (
@@ -2425,19 +2449,27 @@ export default function App() {
                             </>
                           )}
                         </div>
-                        <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#F3F5F8] tracking-tight leading-tight">
+                        <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#F1F5F9] tracking-tight leading-tight uppercase">
                           {profile?.displayName || 'Mon Profil Échecs'}
                         </h1>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setIsDashboardNewGameOpen(true)}
+                          className="h-10 px-4 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#06130E] text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer"
+                        >
+                          <Plus className="w-4 h-4" />
+                          <span>Nouvelle partie</span>
+                        </button>
                         <IconButton
-                          variant="primary"
+                          variant="gold"
                           size="lg"
-                          label="Enregistrer un tournoi ou une partie"
+                          label="Gérer les tournois classés"
                           onClick={() => setActiveTab('tournaments')}
                         >
-                          <Plus className="w-5 h-5" />
+                          <Trophy className="w-4 h-4" />
                         </IconButton>
                         <IconButton
                           variant="surface"
@@ -2446,7 +2478,7 @@ export default function App() {
                           badge={friendlyGames.length}
                           onClick={() => setActiveTab('friendly')}
                         >
-                          <Coffee className="w-5 h-5 text-[#D4A853]" />
+                          <Coffee className="w-4 h-4 text-[#E5A93C]" />
                         </IconButton>
                         <IconButton
                           variant="surface"
@@ -2454,80 +2486,80 @@ export default function App() {
                           label="Modifier mon profil joueur"
                           onClick={() => setIsProfileModalOpen(true)}
                         >
-                          <UserCheck className="w-5 h-5" />
+                          <UserCheck className="w-4 h-4" />
                         </IconButton>
                       </div>
                     </div>
                   </div>
 
-                  {/* Bandeau 6 KPI divisé par des lignes fines (zéro boîtes imbriquées) */}
-                  <div className="border-t border-[#202734] bg-[#0D1016]/65 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-y sm:divide-y-0 lg:divide-x divide-[#202734] font-mono tabular-nums">
+                  {/* Bandeau 6 KPI divisé par des lignes fines */}
+                  <div className="border-t border-[#222A36] bg-[#0D1015]/85 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-y sm:divide-y-0 lg:divide-x divide-[#222A36] font-mono tabular-nums">
                     <div className="p-4 sm:p-5">
-                      <div className="font-sans text-xs font-medium text-[#8F9CB0]">
+                      <div className="font-sans text-[11px] uppercase tracking-wider font-semibold text-[#94A3B8]">
                         Elo Classique
                       </div>
                       <div className="text-2xl font-bold text-emerald-400 mt-1">
                         {dashboardStats.currentStd}
                       </div>
-                      <div className="text-[11px] font-sans text-[#697588] mt-1">
+                      <div className="text-[11px] font-sans text-[#64748B] mt-1">
                         Objectif{' '}
-                        <span className="font-mono text-[#D4A853]">
+                        <span className="font-mono text-[#E5A93C]">
                           {profile?.targetElo || 2000}
                         </span>
                       </div>
                     </div>
 
-                    <div className="p-4 sm:p-5 border-l border-[#202734] sm:border-l-0">
-                      <div className="font-sans text-xs font-medium text-[#8F9CB0]">
+                    <div className="p-4 sm:p-5 border-l border-[#222A36] sm:border-l-0">
+                      <div className="font-sans text-[11px] uppercase tracking-wider font-semibold text-[#94A3B8]">
                         Elo Rapide
                       </div>
-                      <div className="text-2xl font-bold text-[#D4A853] mt-1">
+                      <div className="text-2xl font-bold text-[#E5A93C] mt-1">
                         {dashboardStats.currentRapid}
                       </div>
-                      <div className="text-[11px] font-sans text-[#697588] mt-1">
+                      <div className="text-[11px] font-sans text-[#64748B] mt-1">
                         Cadence 10–25 min
                       </div>
                     </div>
 
                     <div className="p-4 sm:p-5">
-                      <div className="font-sans text-xs font-medium text-[#8F9CB0]">
+                      <div className="font-sans text-[11px] uppercase tracking-wider font-semibold text-[#94A3B8]">
                         Elo Blitz
                       </div>
                       <div className="text-2xl font-bold text-sky-400 mt-1">
                         {dashboardStats.currentBlitz}
                       </div>
-                      <div className="text-[11px] font-sans text-[#697588] mt-1">
+                      <div className="text-[11px] font-sans text-[#64748B] mt-1">
                         Cadence 3–5 min
                       </div>
                     </div>
 
-                    <div className="p-4 sm:p-5 border-l border-[#202734] sm:border-l-0">
-                      <div className="font-sans text-xs font-medium text-[#8F9CB0]">
+                    <div className="p-4 sm:p-5 border-l border-[#222A36] sm:border-l-0">
+                      <div className="font-sans text-[11px] uppercase tracking-wider font-semibold text-[#94A3B8]">
                         Taux de victoires
                       </div>
-                      <div className="text-2xl font-bold text-[#F3F5F8] mt-1">
+                      <div className="text-2xl font-bold text-[#F1F5F9] mt-1">
                         {dashboardStats.winPct}%
                       </div>
-                      <div className="text-[11px] font-mono text-[#8F9CB0] mt-1">
+                      <div className="text-[11px] font-mono text-[#94A3B8] mt-1">
                         +{dashboardStats.wins} · ={dashboardStats.draws} · -
                         {dashboardStats.losses}
                       </div>
                     </div>
 
                     <div className="p-4 sm:p-5">
-                      <div className="font-sans text-xs font-medium text-[#8F9CB0]">
+                      <div className="font-sans text-[11px] uppercase tracking-wider font-semibold text-[#94A3B8]">
                         Perf. FIDE
                       </div>
-                      <div className="text-2xl font-bold text-[#F3F5F8] mt-1">
+                      <div className="text-2xl font-bold text-[#F1F5F9] mt-1">
                         {dashboardStats.globalPerf || '—'}
                       </div>
-                      <div className="text-[11px] font-sans text-[#697588] mt-1">
+                      <div className="text-[11px] font-sans text-[#64748B] mt-1">
                         Sur {dashboardStats.totalGames} parties
                       </div>
                     </div>
 
-                    <div className="p-4 sm:p-5 border-l border-[#202734] sm:border-l-0">
-                      <div className="font-sans text-xs font-medium text-[#8F9CB0]">
+                    <div className="p-4 sm:p-5 border-l border-[#222A36] sm:border-l-0">
+                      <div className="font-sans text-[11px] uppercase tracking-wider font-semibold text-[#94A3B8]">
                         Bilan Net
                       </div>
                       <div
@@ -2541,47 +2573,160 @@ export default function App() {
                           ? `+${dashboardStats.netEloTotal.toFixed(1)}`
                           : dashboardStats.netEloTotal.toFixed(1)}
                       </div>
-                      <div className="text-[11px] font-sans text-[#697588] mt-1">
+                      <div className="text-[11px] font-sans text-[#64748B] mt-1">
                         Variation cumulée
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* Graphique d'évolution mensuelle sur le Dashboard */}
-                <div className="bg-[#11151C] border border-[#202734] rounded-2xl p-6 space-y-5">
-                  <div className="flex items-center justify-between gap-3">
+                {/* Bandeau Forme Récente, Séries & Plus Gros Scalp */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="ind-panel p-4 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-mono uppercase tracking-wider text-[#64748B] flex items-center gap-1.5">
+                        <Flame className="w-3.5 h-3.5 text-[#E5A93C]" />
+                        <span>Forme (5 dernières)</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 mt-2">
+                        {dashboardStats.streaks.last5Results.length === 0 ? (
+                          <span className="text-xs font-mono text-[#64748B]">
+                            Aucune partie
+                          </span>
+                        ) : (
+                          dashboardStats.streaks.last5Results.map((res, i) => (
+                            <span
+                              key={i}
+                              className={`w-7 h-7 rounded-md font-mono text-xs font-bold inline-flex items-center justify-center border ${
+                                res === 'W'
+                                  ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40'
+                                  : res === 'D'
+                                  ? 'bg-[#E5A93C]/15 text-[#E5A93C] border-[#E5A93C]/40'
+                                  : 'bg-rose-500/15 text-rose-400 border-rose-500/40'
+                              }`}
+                            >
+                              {res === 'W' ? 'V' : res === 'D' ? 'N' : 'D'}
+                            </span>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                    <div className="text-right font-mono tabular-nums shrink-0">
+                      <div className="text-[11px] text-[#64748B]">Invincibilité</div>
+                      <div className="text-lg font-bold text-[#F1F5F9]">
+                        {dashboardStats.streaks.currentUnbeatenStreak}
+                      </div>
+                      <div className="text-[10px] text-[#94A3B8]">
+                        Record {dashboardStats.streaks.bestUnbeatenStreak}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="ind-panel p-4 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-mono uppercase tracking-wider text-[#64748B] flex items-center gap-1.5">
+                        <Award className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>Plus gros scalp FIDE</span>
+                      </div>
+                      {dashboardStats.scalp.bestWin ? (
+                        <div className="mt-1.5">
+                          <div className="text-sm font-bold text-[#F1F5F9] truncate">
+                            {formatPlayerNameLastFirst(
+                              dashboardStats.scalp.bestWin.opponentName
+                            )}
+                          </div>
+                          <div className="text-[11px] font-mono text-[#94A3B8] truncate">
+                            {dashboardStats.scalp.bestWin.datePlayed} ·{' '}
+                            {dashboardStats.scalp.bestWin.ecoCode || 'PGN'}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="text-xs text-[#64748B] mt-2">
+                          Aucune victoire classée enregistrée
+                        </div>
+                      )}
+                    </div>
+                    <div className="text-right font-mono tabular-nums shrink-0">
+                      <div className="text-xl font-bold text-emerald-400">
+                        {dashboardStats.scalp.bestWin?.opponentElo || '—'}
+                      </div>
+                      {dashboardStats.scalp.bestWin && (
+                        <div className="text-[10px] text-emerald-300">
+                          +{dashboardStats.scalp.bestWin.eloChange.toFixed(1)} pts
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="ind-panel p-4 flex items-center justify-between gap-3">
                     <div>
-                      <h2 className="font-display text-lg font-semibold text-[#F3F5F8]">
-                        Évolution mensuelle du classement Elo
-                      </h2>
-                      <p className="text-xs text-[#8F9CB0]">
-                        Suivi comparatif des trois cadences officielles (Classique, Rapide et Blitz).
-                      </p>
+                      <div className="text-[11px] font-mono uppercase tracking-wider text-[#64748B] flex items-center gap-1.5">
+                        <Swords className="w-3.5 h-3.5 text-sky-400" />
+                        <span>Séries de victoires</span>
+                      </div>
+                      <div className="mt-1.5 flex items-baseline gap-2 font-mono tabular-nums">
+                        <span className="text-xl font-bold text-[#F1F5F9]">
+                          {dashboardStats.streaks.currentWinStreak}
+                        </span>
+                        <span className="text-xs text-[#94A3B8]">
+                          en cours · record {dashboardStats.streaks.bestWinStreak}V
+                        </span>
+                      </div>
                     </div>
                     <IconButton
                       variant="surface"
                       size="md"
-                      label="Ouvrir les statistiques détaillées"
+                      label="Voir toute la télémétrie"
                       onClick={() => setActiveTab('statistics')}
                     >
-                      <ArrowUpRight className="w-4 h-4" />
+                      <BarChart3 className="w-4 h-4 text-[#E5A93C]" />
                     </IconButton>
                   </div>
+                </div>
 
-                  <EloEvolutionChart
-                    records={ratingHistory}
-                    targetElo={profile?.targetElo || 2000}
-                  />
+                {/* Graphiques Dashboard : Évolution Elo + Deltas Mensuels */}
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+                  <div className="xl:col-span-7 ind-panel p-5 sm:p-6 space-y-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <h2 className="font-display text-base sm:text-lg font-bold text-[#F1F5F9] uppercase tracking-tight">
+                          Évolution mensuelle du classement Elo
+                        </h2>
+                        <p className="text-xs text-[#94A3B8]">
+                          Suivi comparatif des trois cadences officielles (Classique, Rapide et Blitz).
+                        </p>
+                      </div>
+                      <IconButton
+                        variant="surface"
+                        size="md"
+                        label="Ouvrir les statistiques détaillées"
+                        onClick={() => setActiveTab('statistics')}
+                      >
+                        <ArrowUpRight className="w-4 h-4" />
+                      </IconButton>
+                    </div>
+
+                    <EloEvolutionChart
+                      records={ratingHistory}
+                      targetElo={profile?.targetElo || 2000}
+                    />
+                  </div>
+
+                  <div className="xl:col-span-5 ind-panel p-5 sm:p-6 flex flex-col justify-between">
+                    <MonthlyDeltaBarChart
+                      records={ratingHistory}
+                      onSelectPeriod={() => setActiveTab('statistics')}
+                    />
+                  </div>
                 </div>
 
                 {/* Résumé des Derniers Tournois & Principaux Adversaires */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                   {/* Derniers Tournois */}
-                  <div className="lg:col-span-7 bg-[#11151C] border border-[#202734] rounded-2xl overflow-hidden">
-                    <div className="px-5 py-3.5 atelier-header-strip flex items-center justify-between">
-                      <h3 className="font-display text-sm font-semibold text-[#F3F5F8] flex items-center gap-2">
-                        <Trophy className="w-4 h-4 text-[#D4A853]" />
+                  <div className="lg:col-span-7 ind-panel overflow-hidden">
+                    <div className="px-5 py-3.5 ind-panel-header flex items-center justify-between">
+                      <h3 className="font-display text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F1F5F9] flex items-center gap-2">
+                        <Trophy className="w-4 h-4 text-[#E5A93C]" />
                         Tournois classés récents ({tournaments.length})
                       </h3>
                       <IconButton
@@ -2595,11 +2740,11 @@ export default function App() {
                     </div>
 
                     {tournaments.length === 0 ? (
-                      <div className="p-8 text-center text-xs text-[#697588]">
+                      <div className="p-8 text-center text-xs text-[#64748B]">
                         Aucun tournoi enregistré.
                       </div>
                     ) : (
-                      <div className="divide-y divide-[#202734] text-xs">
+                      <div className="divide-y divide-[#222A36] text-xs">
                         {tournaments
                           .slice()
                           .sort((a, b) => b.startDate.localeCompare(a.startDate))
@@ -2636,13 +2781,13 @@ export default function App() {
                                   setSelectedTournamentFilter(t.id);
                                   setActiveTab('games');
                                 }}
-                                className="p-4 hover:bg-[#171C26] cursor-pointer flex items-center justify-between gap-4 transition-colors"
+                                className="p-4 hover:bg-[#181D27] cursor-pointer flex items-center justify-between gap-4 transition-colors"
                               >
                                 <div className="min-w-0">
-                                  <div className="font-semibold text-[#F3F5F8] truncate">
+                                  <div className="font-semibold text-[#F1F5F9] truncate">
                                     {t.name}
                                   </div>
-                                  <div className="text-[11px] text-[#8F9CB0] mt-0.5 flex flex-wrap items-center gap-1.5">
+                                  <div className="text-[11px] text-[#94A3B8] mt-0.5 flex flex-wrap items-center gap-1.5">
                                     <span>{t.location}</span>
                                     <span className="text-[#3A4558]">·</span>
                                     <span className="text-[#CBD5E1]">
@@ -2655,7 +2800,7 @@ export default function App() {
                                     {t.finalRank ? (
                                       <>
                                         <span className="text-[#3A4558]">·</span>
-                                        <span className="font-mono text-[#D4A853]">
+                                        <span className="font-mono text-[#E5A93C]">
                                           {t.finalRank}e
                                           {t.totalPlayers
                                             ? ` / ${t.totalPlayers}`
@@ -2666,8 +2811,8 @@ export default function App() {
                                   </div>
                                 </div>
 
-                                <div className="text-right font-mono shrink-0">
-                                  <div className="font-bold text-[#F3F5F8]">
+                                <div className="text-right font-mono tabular-nums shrink-0">
+                                  <div className="font-bold text-[#F1F5F9]">
                                     {score}/{tGames.length}{' '}
                                     <span
                                       className={
@@ -2679,7 +2824,7 @@ export default function App() {
                                       ({netElo >= 0 ? `+${netElo}` : netElo})
                                     </span>
                                   </div>
-                                  <div className="text-[11px] text-[#697588]">
+                                  <div className="text-[11px] text-[#64748B]">
                                     Perf {perf || '—'}
                                   </div>
                                 </div>
@@ -2691,9 +2836,9 @@ export default function App() {
                   </div>
 
                   {/* Derniers Joueurs Affrontés */}
-                  <div className="lg:col-span-5 bg-[#11151C] border border-[#202734] rounded-2xl overflow-hidden">
-                    <div className="px-5 py-3.5 atelier-header-strip flex items-center justify-between">
-                      <h3 className="font-display text-sm font-semibold text-[#F3F5F8] flex items-center gap-2">
+                  <div className="lg:col-span-5 ind-panel overflow-hidden">
+                    <div className="px-5 py-3.5 ind-panel-header flex items-center justify-between">
+                      <h3 className="font-display text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F1F5F9] flex items-center gap-2">
                         <Users className="w-4 h-4 text-emerald-400" />
                         Joueurs affrontés ({opponents.length})
                       </h3>
@@ -2711,11 +2856,11 @@ export default function App() {
                     </div>
 
                     {opponents.length === 0 ? (
-                      <div className="p-8 text-center text-xs text-[#697588]">
+                      <div className="p-8 text-center text-xs text-[#64748B]">
                         Aucun adversaire enregistré.
                       </div>
                     ) : (
-                      <div className="divide-y divide-[#202734] text-xs">
+                      <div className="divide-y divide-[#222A36] text-xs">
                         {opponents.slice(0, 5).map((opp) => {
                           const oppGames = games.filter(
                             (g) =>
@@ -2763,16 +2908,16 @@ export default function App() {
                                 setSelectedOpponentId(opp.id);
                                 setActiveTab('players');
                               }}
-                              className="p-4 hover:bg-[#171C26] cursor-pointer flex items-center justify-between gap-4 transition-colors"
+                              className="p-4 hover:bg-[#181D27] cursor-pointer flex items-center justify-between gap-4 transition-colors"
                             >
                               <div className="min-w-0">
-                                <div className="font-semibold text-[#F3F5F8] flex items-center gap-2 min-w-0">
+                                <div className="font-semibold text-[#F1F5F9] flex items-center gap-2 min-w-0">
                                   <FederationFlag
                                     code={opp.federation || 'FRA'}
                                     size="xs"
                                   />
                                   {opp.title !== 'None' && (
-                                    <span className="font-mono text-[10px] font-bold text-[#D4A853] shrink-0">
+                                    <span className="font-mono text-[10px] font-bold text-[#E5A93C] shrink-0">
                                       {opp.title}
                                     </span>
                                   )}
@@ -2780,12 +2925,12 @@ export default function App() {
                                     {formatPlayerNameLastFirst(opp.name)}
                                   </span>
                                   {uncertain && (
-                                    <span className="text-[10px] font-mono font-bold text-[#D4A853] shrink-0">
+                                    <span className="text-[10px] font-mono font-bold text-[#E5A93C] shrink-0">
                                       (?)
                                     </span>
                                   )}
                                 </div>
-                                <div className="text-[11px] font-mono text-[#8F9CB0] mt-1 flex flex-wrap items-center gap-2">
+                                <div className="text-[11px] font-mono tabular-nums text-[#94A3B8] mt-1 flex flex-wrap items-center gap-2">
                                   <span>
                                     Std{' '}
                                     {stdUnknown
@@ -2803,11 +2948,11 @@ export default function App() {
                                 </div>
                               </div>
 
-                              <div className="text-right font-mono shrink-0">
-                                <div className="font-bold text-[#F3F5F8]">
+                              <div className="text-right font-mono tabular-nums shrink-0">
+                                <div className="font-bold text-[#F1F5F9]">
                                   {winRate}%
                                 </div>
-                                <div className="text-[11px] text-[#697588]">
+                                <div className="text-[11px] text-[#64748B]">
                                   +{wins} · ={draws} · -{losses}
                                 </div>
                               </div>
@@ -3054,8 +3199,8 @@ export default function App() {
           </main>
         </div>
 
-        {/* Footer discret Obsidian */}
-        <footer className="mt-10 border-t border-[#202734] bg-[#0D1016] px-4 sm:px-8 pt-4 pb-24 md:py-4 text-xs text-[#697588] flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+        {/* Footer Machined Dark Steel */}
+        <footer className="mt-10 border-t border-[#222A36] bg-[#0D1015] px-4 sm:px-8 pt-4 pb-24 md:py-4 text-xs text-[#64748B] flex flex-wrap items-center justify-between gap-2 sm:gap-4">
           <div className="font-mono text-[11px] truncate max-w-full">
             FIDE Chess Ledger · Cloud Firestore ({firebaseUser.email || currentUid})
           </div>
@@ -3113,16 +3258,26 @@ export default function App() {
         />
       )}
 
+      {/* MODALE RAPIDE NOUVELLE PARTIE DEPUIS LE DASHBOARD / BARRE SUPÉRIEURE */}
+      <SmartGameEntryModal
+        isOpen={isDashboardNewGameOpen}
+        tournaments={tournaments}
+        opponents={opponents}
+        profile={profile}
+        onClose={() => setIsDashboardNewGameOpen(false)}
+        onSave={handleSaveGame}
+      />
+
       {/* TOAST FLOTTANT ANNULER (UNDO) APRÈS SUPPRESSION */}
       {undoToast && (
-        <div className="fixed bottom-24 md:bottom-5 right-4 left-4 sm:left-auto sm:max-w-md z-50 liquid-glass-dock border-[#D4A853]/40 rounded-2xl p-3.5 shadow-2xl flex items-center justify-between gap-3 text-xs">
+        <div className="fixed bottom-24 md:bottom-5 right-4 left-4 sm:left-auto sm:max-w-md z-50 liquid-glass-dock border-[#E5A93C]/40 rounded-xl p-3.5 shadow-2xl flex items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2.5 min-w-0">
-            <ShieldCheck className="w-4 h-4 text-[#D4A853] shrink-0" />
+            <ShieldCheck className="w-4 h-4 text-[#E5A93C] shrink-0" />
             <div className="min-w-0">
-              <div className="font-semibold text-[#F3F5F8] truncate">
+              <div className="font-semibold text-[#F1F5F9] truncate">
                 {undoToast.message}
               </div>
-              <div className="text-[11px] text-[#9BA7B8]">
+              <div className="text-[11px] text-[#94A3B8]">
                 Copié dans la Corbeille de secours
               </div>
             </div>
@@ -3144,7 +3299,7 @@ export default function App() {
               type="button"
               onClick={() => setUndoToast(null)}
               aria-label="Fermer"
-              className="p-1 text-[#9BA7B8] hover:text-white cursor-pointer"
+              className="p-1 text-[#94A3B8] hover:text-white cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
